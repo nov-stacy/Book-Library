@@ -1,30 +1,17 @@
 package ru.homebooks.library;
 
 import android.app.*;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.text.InputFilter;
+import android.view.*;
 import android.widget.*;
 import java.util.*;
 
 final class CollectionUi {
     static void edit(Activity activity,BookCollection collection,Runnable changed,Runnable deleted){
-        LinearLayout frame=Ui.column(activity);frame.setPadding(Ui.dp(activity,24),Ui.dp(activity,16),Ui.dp(activity,24),Ui.dp(activity,16));
-        LinearLayout heading=new LinearLayout(activity);heading.setGravity(android.view.Gravity.CENTER_VERTICAL);TextView title=Ui.heading(activity,collection.name);title.setTextSize(21);heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));ImageButton rename=Ui.iconButton(activity,"edit","Изменить название коллекции",()->{});heading.addView(rename,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));frame.addView(heading);Ui.gap(frame,6);
-        frame.addView(Ui.muted(activity,"Книг в коллекции: "+collection.isbns.size(),13));Ui.gap(frame,20);
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Редактировать коллекцию").setView(frame).setNegativeButton("Закрыть",null).create();
-        rename.setOnClickListener(v->{dialog.dismiss();name(activity,collection,changed);});
-        Button remove=Ui.dangerAction(activity,"Удалить коллекцию",()->{dialog.dismiss();delete(activity,collection,deleted);});
-        frame.addView(remove,new LinearLayout.LayoutParams(-1,-2));dialog.show();
-    }
-    private static void delete(Activity activity,BookCollection collection,Runnable done){
-        LibraryApp app=(LibraryApp)activity.getApplication();
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Удалить коллекцию?")
-            .setMessage("«"+collection.name+"» будет удалена. Книги останутся в библиотеке.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
-            dialog.getButton(-1).setEnabled(false);dialog.getButton(-2).setEnabled(false);dialog.setCancelable(false);
-            app.io.execute(()->{try{app.store.deleteCollection(collection.id);activity.runOnUiThread(()->{if(activity.isDestroyed())return;dialog.dismiss();done.run();});}
-                catch(Exception e){activity.runOnUiThread(()->{if(activity.isDestroyed())return;dialog.getButton(-1).setEnabled(true);dialog.getButton(-2).setEnabled(true);dialog.setCancelable(true);Toast.makeText(activity,"Не удалось удалить коллекцию. Попробуйте ещё раз.",Toast.LENGTH_LONG).show();});}});
-        }));dialog.show();
+        activity.startActivity(new Intent(activity,CollectionEditorActivity.class).putExtra("collectionId",collection.id));
     }
     interface Named {void created(long id,String name);}
     static void name(Activity activity,BookCollection collection,Runnable done){name(activity,collection,(id,text)->done.run());}
@@ -46,7 +33,7 @@ final class CollectionUi {
         app.io.execute(()->{try{
             List<Book> books=app.store.all();Collections.sort(books,BookSort.TITLE_ASC.comparator());
             Map<String,String> labels=app.store.collectionLabels();
-            List<SelectionList.Item> items=new ArrayList<>();for(Book book:books)items.add(new SelectionList.Item(book.id,book.title,book.author+" · "+BookCollection.label(labels,book.id),book.isbn));
+            List<SelectionList.Item> items=new ArrayList<>();for(Book book:books)items.add(new SelectionList.Item(book.id,book.title,(book.author.isEmpty()?"":book.author+" · ")+BookCollection.label(labels,book.id),book.isbn));
             Set<String> selected=new LinkedHashSet<>(app.store.collectionIsbns(id));
             activity.runOnUiThread(()->{
                 if(activity.isDestroyed()||activity.isFinishing())return;
@@ -127,6 +114,7 @@ final class CollectionUi {
         pick(activity,title,hint,items,chosen,save,done,false);
     }
     private static void pick(Activity activity,String title,String hint,List<SelectionList.Item> items,Set<String> chosen,Save save,Runnable done,boolean allowCreate){
+        if(allowCreate){pickSingleSheet(activity,title,hint,items,chosen,save,done);return;}
         LibraryApp app=(LibraryApp)activity.getApplication();SelectionList model=new SelectionList(items,chosen);
         boolean conflict=allowCreate&&chosen.size()>1;if(conflict)model.selected.clear();
         String previous="";for(SelectionList.Item item:items)if(chosen.contains(item.id)&&!item.id.isEmpty())previous=previous.isEmpty()?item.title:previous+", "+item.title;
@@ -170,5 +158,21 @@ final class CollectionUi {
             app.io.execute(()->{try{save.apply(snapshot);activity.runOnUiThread(()->{if(activity.isDestroyed())return;dialog.dismiss();done.run();});}
                 catch(Exception e){activity.runOnUiThread(()->{if(activity.isDestroyed())return;dialog.getButton(-1).setEnabled(true);dialog.getButton(-2).setEnabled(true);dialog.setCancelable(true);list.setEnabled(true);search.setEnabled(true);create.setEnabled(true);Toast.makeText(activity,"Не удалось сохранить выбор. Попробуйте ещё раз.",Toast.LENGTH_LONG).show();});}});
         });});dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);dialog.show();
+    }
+    private static void pickSingleSheet(Activity activity,String title,String hint,List<SelectionList.Item> items,Set<String> chosen,Save save,Runnable done){
+        LibraryApp app=(LibraryApp)activity.getApplication();SelectionList model=new SelectionList(items,chosen);if(model.selected.size()!=1){model.selected.clear();model.selected.add("");}
+        Dialog dialog=new Dialog(activity);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout panel=Ui.column(activity);panel.setPadding(Ui.dp(activity,20),Ui.dp(activity,16),Ui.dp(activity,20),Ui.dp(activity,24));panel.setBackground(Ui.surface(activity,Color.WHITE,Color.WHITE,22));dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+        panel.addView(Ui.heading(activity,title));Ui.gap(panel,12);EditText search=Ui.search(activity,hint);panel.addView(search);Ui.gap(panel,8);
+        ListView list=new ListView(activity);list.setDivider(new ColorDrawable(Ui.LINE));list.setDividerHeight(Ui.dp(activity,1));list.setVerticalScrollBarEnabled(false);
+        BaseAdapter adapter=new BaseAdapter(){public int getCount(){return model.visible.size();}public Object getItem(int p){return model.visible.get(p);}public long getItemId(int p){return p;}public View getView(int p,View reuse,ViewGroup parent){SelectionList.Item item=model.visible.get(p);String label=item.title+(item.subtitle.isEmpty()?"":"\n"+item.subtitle);CheckedTextView row=Ui.choice(activity,label,model.selected.contains(item.id));android.util.TypedValue indicator=new android.util.TypedValue();activity.getTheme().resolveAttribute(android.R.attr.listChoiceIndicatorSingle,indicator,true);if(indicator.resourceId!=0)row.setCheckMarkDrawable(indicator.resourceId);row.setCheckMarkTintList(android.content.res.ColorStateList.valueOf(Ui.GREEN));row.setTextSize(17);row.setMinimumHeight(Ui.dp(activity,60));if(!item.subtitle.isEmpty()){android.text.SpannableString text=new android.text.SpannableString(label);int start=item.title.length()+1;text.setSpan(new android.text.style.RelativeSizeSpan(.78f),start,text.length(),0);text.setSpan(new android.text.style.ForegroundColorSpan(Ui.MUTED),start,text.length(),0);row.setText(text);}return row;}};
+        list.setAdapter(adapter);list.setOnItemClickListener((parent,view,index,id)->{model.selected.clear();model.selected.add(model.visible.get(index).id);adapter.notifyDataSetChanged();});panel.addView(list,new LinearLayout.LayoutParams(-1,Math.min(Ui.dp(activity,330),activity.getResources().getDisplayMetrics().heightPixels/3)));Ui.gap(panel,10);
+        Button create=Ui.quietAction(activity,"Создать коллекцию","folder",()->name(activity,null,(id,text)->{model.all.add(new SelectionList.Item(Long.toString(id),text,"Книг: 0",""));Collections.sort(model.all,(a,b)->a.id.isEmpty()?-1:b.id.isEmpty()?1:a.title.compareToIgnoreCase(b.title));model.selected.clear();model.selected.add(Long.toString(id));search.setText("");model.filter("");adapter.notifyDataSetChanged();}));create.setGravity(Gravity.CENTER);panel.addView(create,new LinearLayout.LayoutParams(-1,-2));Ui.gap(panel,8);
+        LinearLayout actions=new LinearLayout(activity);Button cancel=Ui.quietAction(activity,"Отмена",dialog::dismiss);cancel.setGravity(Gravity.CENTER);Button confirm=Ui.primary(activity,"Сохранить",()->{Set<String> snapshot=new LinkedHashSet<>(model.selected);confirmSelection(activity,dialog,list,search,create,actions,snapshot,save,done,app);});confirm.setGravity(Gravity.CENTER);actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams confirmLayout=new LinearLayout.LayoutParams(0,-2,1);confirmLayout.setMarginStart(Ui.dp(activity,8));actions.addView(confirm,confirmLayout);panel.addView(actions);
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){model.filter(s.toString());adapter.notifyDataSetChanged();}public void afterTextChanged(android.text.Editable s){}});
+        Ui.comfortableButtons(panel);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.gravity=Gravity.BOTTOM;params.width=-1;params.height=-2;params.dimAmount=.32f;window.setAttributes(params);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);}
+    }
+    private static void confirmSelection(Activity activity,Dialog dialog,ListView list,EditText search,Button create,LinearLayout actions,Set<String> snapshot,Save save,Runnable done,LibraryApp app){
+        list.setEnabled(false);search.setEnabled(false);create.setEnabled(false);actions.setEnabled(false);for(int i=0;i<actions.getChildCount();i++)actions.getChildAt(i).setEnabled(false);dialog.setCancelable(false);
+        app.io.execute(()->{try{save.apply(snapshot);activity.runOnUiThread(()->{if(activity.isDestroyed())return;dialog.dismiss();done.run();});}catch(Exception e){activity.runOnUiThread(()->{if(activity.isDestroyed())return;list.setEnabled(true);search.setEnabled(true);create.setEnabled(true);actions.setEnabled(true);for(int i=0;i<actions.getChildCount();i++)actions.getChildAt(i).setEnabled(true);dialog.setCancelable(true);Toast.makeText(activity,"Не удалось сохранить выбор. Попробуйте ещё раз.",Toast.LENGTH_LONG).show();});}});
     }
 }

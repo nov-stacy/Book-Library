@@ -16,6 +16,7 @@ public class SingleCollectionTest {
             store.save(new Book(id,"Книга","Автор",42,ReadingStatus.READ,BookLocation.PARENTS,"2026-01-03"));
             long a=store.createCollection("А"),b=store.createCollection("Б");store.setBookCollections(id,Collections.singleton(a));store.close();
             SQLiteDatabase old=context.openOrCreateDatabase(name,0,null);
+            CollectionOrderStoreTest.legacyCollectionTables(old);
             old.execSQL("DROP INDEX one_collection_per_book");old.execSQL("DROP TABLE collection_choices");
             old.execSQL("INSERT INTO collection_books VALUES (?,?)",new Object[]{b,id});old.setVersion(6);old.close();
             store=new LibraryStore(context,name);
@@ -26,7 +27,7 @@ public class SingleCollectionTest {
             assertEquals(Collections.singleton(id),store.pendingCollectionBooks());
             store.setBookCollections(id,Collections.singleton(b));store.close();store=new LibraryStore(context,name);
             assertTrue(store.pendingCollectionBooks().isEmpty());assertTrue(store.collectionIsbns(a).isEmpty());assertEquals("Б",store.collectionLabels().get(id));
-            try{store.getWritableDatabase().execSQL("INSERT INTO collection_books VALUES (?,?)",new Object[]{a,id});fail();}catch(android.database.sqlite.SQLiteConstraintException expected){}
+            try{store.getWritableDatabase().execSQL("INSERT INTO collection_books(collection_id,isbn) VALUES (?,?)",new Object[]{a,id});fail();}catch(android.database.sqlite.SQLiteConstraintException expected){}
             store.setCollectionBooks(a,Collections.singleton(id));assertTrue(store.collectionIsbns(b).isEmpty());assertEquals("А",store.collectionLabels().get(id));
             store.setBookCollections(id,Collections.emptyList());assertFalse(store.collectedBookIds().contains(id));assertNotNull(store.find(id));
         }finally{store.close();context.deleteDatabase(name);}

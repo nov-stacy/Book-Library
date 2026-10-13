@@ -24,12 +24,13 @@ final class CoverLoader {
     private final LinkedHashSet<String> pending=new LinkedHashSet<>();
     private final Handler main=new Handler(Looper.getMainLooper());
     private boolean running,cancelled;
+    private java.util.concurrent.Future<?> worker;
     private int checked,total,saved,missing,generation;
     CoverLoader(LibraryApp app){this(app,new Lookup(){public byte[] find(String isbn){return new BookLookup().findCover(isbn);}public byte[] find(Book book){return new BookLookup().findCover(book.isbn,book.title);}},"cover_queue");}
     CoverLoader(LibraryApp app,Lookup lookup,String queueName){this.app=app;this.lookup=lookup;preferences=app.getSharedPreferences(queueName,0);pending.addAll(preferences.getStringSet("isbns",Collections.emptySet()));}
     synchronized void enqueue(Collection<String> codes){int before=pending.size();pending.addAll(codes);if(running)total+=pending.size()-before;persist();start();if(running)report();}
-    synchronized void start(){if(running||pending.isEmpty())return;running=true;cancelled=false;checked=0;total=pending.size();saved=0;missing=0;int token=++generation;report();app.network.execute(()->work(token));}
-    synchronized void cancel(){if(!running)return;generation++;running=false;cancelled=true;pending.clear();persist();report();}
+    synchronized void start(){if(running||pending.isEmpty())return;running=true;cancelled=false;checked=0;total=pending.size();saved=0;missing=0;int token=++generation;report();worker=app.network.submit(()->work(token));}
+    synchronized void cancel(){if(!running)return;generation++;running=false;cancelled=true;if(worker!=null){worker.cancel(true);worker=null;}pending.clear();persist();report();}
     private synchronized boolean active(int token){return running&&generation==token;}
     private void persist(){preferences.edit().putStringSet("isbns",new HashSet<>(pending)).apply();}
     private void report(){
@@ -58,7 +59,8 @@ final class CoverLoader {
                         }
                     }).get();if(found){String changed=id;main.post(()->changedCover.setValue(changed));}
                 }
-            }catch(Exception e){unavailable=true;}
+            }catch(InterruptedException e){Thread.currentThread().interrupt();return;}
+            catch(Exception e){unavailable=true;}
             synchronized(this){if(!active(token))return;if(!found){if(unavailable)missing++;pending.remove(id);checked++;persist();}}
         }
     }

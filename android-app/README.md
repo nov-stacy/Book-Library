@@ -59,3 +59,27 @@ JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' \
 Google Books используется только при наличии `googleBooksApiKey` в локальном
 `local.properties` или переменной окружения `GOOGLE_BOOKS_API_KEY`. Секреты не
 следует добавлять в Git.
+
+## Проверка на эмуляторе
+
+На этом Mac настроен `Livelib_QA_API36`: Pixel 9, Android 16 (API 36),
+ARM64, Google APIs и виртуальная камера. Он доступен в Device Manager Android
+Studio. Образ и Command-line Tools установлены в `~/Library/Android/sdk`.
+
+Запуск с окном из папки `android-app`:
+
+```sh
+bash scripts/start-emulator.sh
+```
+
+Для запуска без окна добавьте `--headless`. После загрузки Android:
+
+```sh
+bash scripts/emulator-tests.sh emulator-5554
+```
+
+Скрипт устанавливает только QA-пакеты, выполняет основной набор тестов и
+сохраняет журнал, logcat и снимки экранов в `build/emulator-audit`.
+Сетевые диагностики, требующие специальных флагов, в основном прогоне
+пропускаются. Реальный поиск по ISBN входит в основной набор; расширенные
+проверки по названию и издательским каталогам запускаются отдельно.

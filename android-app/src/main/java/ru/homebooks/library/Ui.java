@@ -17,11 +17,31 @@ final class Ui {
     static void pad(View v, int n) { int d = dp(v.getContext(), n); v.setPadding(d,d,d,d); }
     static void gap(LinearLayout parent, int n) { parent.addView(new View(parent.getContext()), new LinearLayout.LayoutParams(1, dp(parent.getContext(), n))); }
     static TextView text(Context c, String s, int size) {
-        TextView v = new TextView(c); v.setText(s); v.setTextSize(size); v.setTextColor(INK); v.setLineSpacing(dp(c, 3), 1); return v;
+        TextView v = new StyledText(c); v.setText(s); v.setTextSize(size); v.setTextColor(INK); v.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); v.setIncludeFontPadding(false); v.setLineSpacing(0,1.45f); return v;
+    }
+    /** CSS-like line boxes used by the approved mockups, including the last line. */
+    @android.annotation.SuppressLint("AppCompatCustomView")
+    private static final class StyledText extends TextView {
+        private float lineBox=1.45f;
+        StyledText(Context c){super(c);}
+        @Override public void setLineSpacing(float extra,float multiplier){lineBox=multiplier;super.setLineSpacing(extra,multiplier);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            Paint.FontMetricsInt fm=getPaint().getFontMetricsInt();float lineHeight=getTextSize()*lineBox;
+            super.setLineSpacing(lineHeight-(fm.descent-fm.ascent),1f);super.onMeasure(widthSpec,heightSpec);
+            if(MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY){int target=Math.round(Math.max(1,getLineCount())*lineHeight)+getCompoundPaddingTop()+getCompoundPaddingBottom();setMeasuredDimension(getMeasuredWidth(),resolveSize(Math.max(getMeasuredHeight(),target),heightSpec));}
+        }
+    }
+    static final class CoverPlaceholder extends Drawable {
+        private final Context context;private final Symbol icon=new Symbol("book",GREEN);
+        CoverPlaceholder(Context c){context=c;}
+        @Override public void draw(Canvas canvas){Rect b=getBounds();int w=Math.min(dp(context,29),b.width()),h=Math.min(dp(context,36),b.height());int left=b.centerX()-w/2,top=b.centerY()-h/2;icon.setBounds(left,top,left+w,top+h);icon.draw(canvas);}
+        @Override public void setAlpha(int alpha){icon.setAlpha(alpha);}
+        @Override public void setColorFilter(ColorFilter filter){icon.setColorFilter(filter);}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
     static TextView muted(Context c, String s, int size) { TextView v = text(c,s,size); v.setTextColor(MUTED); return v; }
     static TextView eyebrow(Context c, String s) { TextView v = text(c,s,12); v.setLetterSpacing(.10f); v.setTextColor(GREEN); v.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return v; }
-    static TextView heading(Context c, String s) { TextView v = text(c, s, 23); v.setTypeface(Typeface.create("serif", Typeface.NORMAL)); return v; }
+    static TextView heading(Context c, String s) { TextView v = text(c, s, 23); v.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL)); v.setLineSpacing(0,1.2f); return v; }
     static GradientDrawable round(int color, Context c) { GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(c, 12)); return d; }
     static GradientDrawable surface(Context c,int fill,int stroke,int radius){
         GradientDrawable d=round(fill,c);d.setCornerRadius(dp(c,radius));d.setStroke(dp(c,1),stroke);return d;
@@ -35,36 +55,96 @@ final class Ui {
         button.setCompoundDrawablesRelative(folder,null,arrow,null);button.setCompoundDrawablePadding(dp(c,10));return button;
     }
     static Button withIcon(Context c,Button button,String icon,int color){
-        Symbol symbol=new Symbol(icon,color);symbol.setBounds(0,0,dp(c,20),dp(c,20));
-        button.setCompoundDrawablesRelative(symbol,null,null,null);button.setCompoundDrawablePadding(dp(c,12));return button;
+        Symbol symbol=new Symbol(icon,color);symbol.setBounds(0,0,dp(c,18),dp(c,18));
+        Drawable[] previous=button.getCompoundDrawablesRelative();button.setCompoundDrawablesRelative(symbol,null,previous[2],null);button.setCompoundDrawablePadding(dp(c,8));return button;
     }
     static Button quietAction(Context c,String title,String icon,Runnable click){return withIcon(c,quietAction(c,title,click),icon,0xFF68566F);}
-    static Button dangerAction(Context c,String title,Runnable click){Button button=button(c,title,click);button.setTextColor(0xFF984C52);button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18984C52),round(0xFFF6EAEB,c),null));return button;}
+    static Button dangerAction(Context c,String title,Runnable click){Button button=button(c,title,click);button.setTextColor(0xFFA34E58);button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x18984C52),round(0xFFF7E9EC,c),null));return button;}
     static Button action(Context c,String title,String icon,Runnable click){return withIcon(c,action(c,title,click),icon,Color.WHITE);}
     static Button quietAction(Context c,String title,Runnable click){
         Button b=button(c,title,click);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        b.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));b.setTextColor(0xFF68566F);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),round(0xFFEEE7F0,c),null));return b;
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setTextColor(GREEN);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),round(TINT,c),null));return b;
     }
     static Button action(Context c,String title,Runnable click){
         Button b=button(c,title,click);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         Symbol arrow=new Symbol("forward",Color.WHITE);arrow.setBounds(0,0,dp(c,16),dp(c,16));b.setCompoundDrawablesRelative(null,null,arrow,null);b.setCompoundDrawablePadding(dp(c,12));return b;
     }
+    static Button outlinedAction(Context c,String title,Runnable click){
+        Button button=button(c,title,click);button.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{MUTED,GREEN}));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),surface(c,Color.WHITE,LINE,12),null));return button;
+    }
+    static Button settingAction(Context c,String title,boolean primary,Runnable click){
+        Button button=primary?Ui.primary(c,title,click):outlinedAction(c,title,click);button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        button.setTextSize(14);Symbol arrow=new Symbol("forward",primary?Color.WHITE:GREEN);arrow.setBounds(0,0,dp(c,16),dp(c,16));button.setCompoundDrawablesRelative(null,null,arrow,null);button.setCompoundDrawablePadding(dp(c,12));return button;
+    }
+    static void filterStyle(Button button,boolean active){
+        Context c=button.getContext();int color=active?Color.WHITE:GREEN;button.setTextColor(color);
+        button.setBackground(new InsetDrawable(new RippleDrawable(ColorStateList.valueOf(0x22735081),round(active?GREEN:TINT,c),null),0,dp(c,8),0,dp(c,8)));
+        Symbol arrow=new Symbol("down",color);arrow.setBounds(0,0,dp(c,14),dp(c,14));button.setCompoundDrawablesRelative(null,null,arrow,null);button.setCompoundDrawablePadding(dp(c,8));
+        // InsetDrawable reports its own padding; restore the label margins after every background refresh.
+        button.setPadding(dp(c,16),dp(c,14),dp(c,16),dp(c,14));
+    }
+    /** Stacks controls when their labels no longer fit at the current text size. */
+    static final class AdaptiveRow extends LinearLayout {
+        private final boolean primaryFirst;
+        boolean forceStack,contentSizedPrimary;
+        AdaptiveRow(Context c,boolean primaryFirst){super(c);this.primaryFirst=primaryFirst;setGravity(Gravity.CENTER_VERTICAL);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();float needed=0;
+            for(int i=0;i<getChildCount();i++){View child=getChildAt(i);if(child instanceof TextView){TextView text=(TextView)child;needed+=text.getPaint().measureText(text.getText().toString())+text.getCompoundPaddingLeft()+text.getCompoundPaddingRight()+dp(getContext(),8);}}
+            boolean stacked=getChildCount()>1&&(forceStack||width<dp(getContext(),320)||getResources().getConfiguration().fontScale>=1.2f||needed>width);
+            setOrientation(stacked?VERTICAL:HORIZONTAL);
+            if(primaryFirst&&getChildCount()==2){View primary=getChildAt(stacked?1:0);if(Boolean.TRUE.equals(primary.getTag())){removeView(primary);addView(primary,stacked?0:1);}}
+            for(int i=0;i<getChildCount();i++){View child=getChildAt(i);boolean sized=!stacked&&contentSizedPrimary&&Boolean.TRUE.equals(child.getTag());LayoutParams lp=new LayoutParams(stacked?-1:sized?-2:0,-2,stacked||sized?0:1);if(i>0){if(stacked)lp.topMargin=dp(getContext(),8);else lp.setMarginStart(dp(getContext(),8));}LayoutParams current=child.getLayoutParams() instanceof LayoutParams?(LayoutParams)child.getLayoutParams():null;if(current==null||current.width!=lp.width||current.height!=lp.height||current.weight!=lp.weight||current.topMargin!=lp.topMargin||current.getMarginStart()!=lp.getMarginStart())child.setLayoutParams(lp);}
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+    static LinearLayout actionPair(Context c,Button primary,Button cancel){
+        AdaptiveRow row=new AdaptiveRow(c,true);primary.setTag(Boolean.TRUE);primary.setGravity(Gravity.CENTER);cancel.setGravity(Gravity.CENTER);row.addView(cancel);row.addView(primary);return row;
+    }
+    static String booksLabel(int count){int n=Math.abs(count)%100,last=n%10;return count+" "+(n>=11&&n<=14?"книг":last==1?"книга":last>=2&&last<=4?"книги":"книг");}
+    /** Measures the title first, then gives its cover exactly the same bounds. */
+    static final class CoverTitleRow extends ViewGroup {
+        private final ImageView cover;private final EditText title;private final ImageButton edit;private final TextView label;
+        private int coverWidth,contentHeight,labelHeight,gap;
+        CoverTitleRow(Context c,ImageView cover,EditText title,Runnable changeCover){
+            super(c);this.cover=cover;this.title=title;label=muted(c,"Название",13);edit=iconButton(c,"edit","Изменить обложку",changeCover);
+            edit.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22735081),surface(c,Color.WHITE,LINE,12),null));
+            addView(label);addView(cover);addView(title);addView(edit);title.setGravity(Gravity.TOP|Gravity.START);title.setMinLines(4);label.setTextColor(GREEN);
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=MeasureSpec.getSize(widthSpec);boolean compact=getResources().getConfiguration().screenWidthDp<380;gap=dp(getContext(),compact?12:14);coverWidth=dp(getContext(),compact?(getResources().getConfiguration().screenWidthDp<=330?92:104):96);int textWidth=Math.max(0,width-coverWidth-gap);
+            label.measure(MeasureSpec.makeMeasureSpec(textWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));labelHeight=label.getMeasuredHeight()+dp(getContext(),6);
+            title.measure(MeasureSpec.makeMeasureSpec(textWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));contentHeight=Math.max(dp(getContext(),getResources().getConfiguration().screenWidthDp<=330?168:compact?156:144),title.getMeasuredHeight());
+            cover.measure(MeasureSpec.makeMeasureSpec(coverWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(contentHeight,MeasureSpec.EXACTLY));
+            title.measure(MeasureSpec.makeMeasureSpec(textWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(contentHeight,MeasureSpec.EXACTLY));edit.measure(MeasureSpec.makeMeasureSpec(dp(getContext(),48),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(dp(getContext(),48),MeasureSpec.EXACTLY));
+            setMeasuredDimension(resolveSize(width,widthSpec),resolveSize(dp(getContext(),4)+labelHeight+contentHeight+dp(getContext(),12),heightSpec));
+        }
+        @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+            boolean rtl=ViewCompat.getLayoutDirection(this)==ViewCompat.LAYOUT_DIRECTION_RTL;int textLeft=rtl?0:coverWidth+gap,coverLeft=rtl?getWidth()-coverWidth:0;
+            int y=dp(getContext(),4);label.layout(textLeft,y,textLeft+title.getMeasuredWidth(),y+label.getMeasuredHeight());y+=labelHeight;cover.layout(coverLeft,y,coverLeft+coverWidth,y+contentHeight);title.layout(textLeft,y,textLeft+title.getMeasuredWidth(),y+contentHeight);
+            int editLeft=coverLeft+coverWidth-edit.getMeasuredWidth()-dp(getContext(),4),editTop=y+contentHeight-edit.getMeasuredHeight()-dp(getContext(),4);edit.layout(editLeft,editTop,editLeft+edit.getMeasuredWidth(),editTop+edit.getMeasuredHeight());
+        }
+    }
     static final class PropertyRow extends LinearLayout {
         final TextView valueView;
         final String label;
+        ImageView leadingIcon;
         PropertyRow(Context c,String label,String value,int color){super(c);this.label=label;valueView=text(c,value,15);valueView.setTextColor(color);}
         void setValue(String value){valueView.setText(value);setContentDescription(label+": "+value+". Изменить");}
-        void setIcon(String icon,int color){Symbol symbol=new Symbol(icon,color);symbol.setBounds(0,0,dp(getContext(),16),dp(getContext(),16));valueView.setCompoundDrawablesRelative(symbol,null,null,null);valueView.setCompoundDrawablePadding(dp(getContext(),7));}
+        void setIcon(String icon,int color){leadingIcon.setImageDrawable(new Symbol(icon,color));}
     }
     static PropertyRow property(Context c,String label,String value,int valueColor,Runnable click){
-        PropertyRow row=new PropertyRow(c,label,value,valueColor);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(c,56));row.setPadding(dp(c,16),dp(c,12),dp(c,16),dp(c,12));
+        PropertyRow row=new PropertyRow(c,label,value,valueColor);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(c,64));row.setPadding(dp(c,14),dp(c,12),dp(c,14),dp(c,12));
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),round(Color.TRANSPARENT,c),null));row.setOnClickListener(v->click.run());row.setFocusable(true);row.setContentDescription(label+": "+value+". Изменить");
-        LinearLayout words=column(c);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        TextView name=muted(c,label,13);words.addView(name);gap(words,4);
+        row.leadingIcon=new ImageView(c);row.leadingIcon.setImageDrawable(new Symbol(propertyIcon(label),GREEN));row.leadingIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(row.leadingIcon,new LinearLayout.LayoutParams(dp(c,19),dp(c,19)));
+        LinearLayout words=column(c);LinearLayout.LayoutParams wordsLayout=new LinearLayout.LayoutParams(0,-2,1);wordsLayout.setMarginStart(dp(c,12));row.addView(words,wordsLayout);
+        TextView name=muted(c,label,12);words.addView(name);gap(words,2);
         words.addView(row.valueView);
         ImageView arrow=new ImageView(c);arrow.setImageDrawable(new Symbol("forward",MUTED));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(c,16),dp(c,16));ap.setMarginStart(dp(c,12));row.addView(arrow,ap);return row;
     }
+    static String propertyIcon(String label){if(label.equals("Статус"))return "bookmark";if(label.equals("Коллекция"))return "folder";if(label.equals("Тип книги"))return "tag";if(label.equals("Местонахождение"))return "map-pin";if(label.equals("ISBN"))return "barcode";if(label.equals("Дата прочтения"))return "history";return "library";}
     static BaseAdapter choices(Context c,String[] labels,int selected){return new BaseAdapter(){
         public int getCount(){return labels.length;}public Object getItem(int p){return labels[p];}public long getItemId(int p){return p;}
         public View getView(int p,View reuse,ViewGroup parent){return choice(c,labels[p],p==selected);}
@@ -77,19 +157,44 @@ final class Ui {
     static Button button(Context c, String s, Runnable click) { return button(c,s,false,click); }
     static Button primary(Context c, String s, Runnable click) { return button(c,s,true,click); }
     private static Button button(Context c, String s, boolean primary, Runnable click) {
-        Button b = new Button(c); b.setText(s); b.setTextSize(15); b.setAllCaps(false); b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        Button b = new CenteredIconButton(c); b.setText(s); b.setTextSize(15); b.setAllCaps(false); b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         b.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}}, new int[]{0xFF655A6C, Color.WHITE}));
         StateListDrawable fill=new StateListDrawable();fill.addState(new int[]{-android.R.attr.state_enabled},round(LINE,c));fill.addState(new int[]{},round(primary?GREEN:0xFF5E426B,c));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337D628F),fill,null));
-        b.setMinHeight(dp(c,52)); b.setMinimumHeight(dp(c,52)); b.setPadding(dp(c,16),dp(c,12),dp(c,16),dp(c,12));
-        b.setStateListAnimator(null); b.setOnClickListener(v -> click.run()); return b;
+        b.setMinHeight(dp(c,48)); b.setMinimumHeight(dp(c,48)); b.setPadding(dp(c,14),dp(c,10),dp(c,14),dp(c,10));
+        b.setIncludeFontPadding(false);b.setLineSpacing(0,1.35f);b.setStateListAnimator(null); b.setOnClickListener(v -> click.run()); return b;
+    }
+    @android.annotation.SuppressLint("AppCompatCustomView")
+    private static final class CenteredIconButton extends Button {
+        CenteredIconButton(Context c){super(c);}
+        @Override protected void onDraw(Canvas canvas){
+            Drawable left=getCompoundDrawables()[0];Symbol symbol=left instanceof Symbol?(Symbol)left:null;
+            if(symbol!=null&&(getGravity()&Gravity.HORIZONTAL_GRAVITY_MASK)==Gravity.CENTER_HORIZONTAL){
+                float textWidth=0;if(getLayout()!=null)for(int i=0;i<getLayout().getLineCount();i++)textWidth=Math.max(textWidth,getLayout().getLineWidth(i));
+                symbol.horizontalOffset=Math.max(0,(getWidth()-getCompoundPaddingLeft()-getCompoundPaddingRight()-textWidth)/2f);
+            }
+            super.onDraw(canvas);if(symbol!=null)symbol.horizontalOffset=0;
+        }
+    }
+    /** Roomier text actions for screens outside the approved compact mockups. */
+    static void comfortableButtons(View root){
+        if(root instanceof Button&&!(root instanceof CompoundButton)&&((Button)root).getText().length()>0){
+            Button button=(Button)root;Context c=button.getContext();
+            int horizontal=dp(c,18),vertical=dp(c,12);
+            int left=Math.max(horizontal,button.getPaddingLeft()),right=Math.max(horizontal,button.getPaddingRight());
+            int top=Math.max(vertical,button.getPaddingTop()),bottom=Math.max(vertical,button.getPaddingBottom());
+            if(left!=button.getPaddingLeft()||right!=button.getPaddingRight()||top!=button.getPaddingTop()||bottom!=button.getPaddingBottom())button.setPadding(left,top,right,bottom);
+            ViewGroup.LayoutParams layout=button.getLayoutParams();
+            if(layout!=null&&layout.height>0){int minimum=Math.max(layout.height,dp(c,48));button.setMinHeight(minimum);button.setMinimumHeight(minimum);layout.height=ViewGroup.LayoutParams.WRAP_CONTENT;button.setLayoutParams(layout);}
+        }
+        if(root instanceof ViewGroup){ViewGroup group=(ViewGroup)root;for(int i=0;i<group.getChildCount();i++)comfortableButtons(group.getChildAt(i));}
     }
     static EditText input(Context c, String hint) {
         EditText v = new EditText(c); v.setTextSize(16); v.setTextColor(INK); v.setHintTextColor(MUTED); v.setHint(hint);
         StateListDrawable background=new StateListDrawable();
         background.addState(new int[]{android.R.attr.state_focused},surface(c,Color.WHITE,GREEN,12));
         background.addState(new int[]{},surface(c,Color.WHITE,LINE,12));
-        v.setBackground(background); v.setPadding(dp(c,16),dp(c,12),dp(c,16),dp(c,12)); v.setMinHeight(dp(c,48)); return v;
+        v.setBackground(background); v.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));v.setIncludeFontPadding(false);v.setLineSpacing(0,1.45f);v.setPadding(dp(c,12),dp(c,12),dp(c,12),dp(c,12)); v.setMinHeight(dp(c,48)); return v;
     }
     static Button editButton(Context c,String description,Runnable click){
         Button button=textButton(c,"",click);button.setContentDescription(description);button.setGravity(Gravity.CENTER);
@@ -99,18 +204,29 @@ final class Ui {
         return button;
     }
     static EditText search(Context c,String hint){
-        EditText input=input(c,hint);input.setSingleLine(true);input.setTextSize(14);searchIcon(input);return input;
+        EditText input=input(c,hint);input.setSingleLine(true);input.setTextSize(15);input.setPadding(dp(c,14),dp(c,12),dp(c,14),dp(c,12));searchIcon(input);return input;
     }
     static Button textButton(Context c,String text,Runnable click){
         Button button=button(c,text,click);button.setTextColor(GREEN);button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         button.setPadding(0,dp(c,10),0,dp(c,10));button.setMinWidth(dp(c,48));button.setMinimumWidth(dp(c,48));
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),round(Color.TRANSPARENT,c),null));return button;
     }
+    /** A 32 dp visible outline inside a 48 dp touch target at the default font scale. */
+    static Button compactAction(Context c,String text,Runnable click){
+        Button button=button(c,text,click);
+        button.setTextSize(14);button.setTextColor(GREEN);button.setGravity(Gravity.CENTER);
+        button.setMinWidth(0);button.setMinimumWidth(0);
+        button.setMinHeight(dp(c,48));button.setMinimumHeight(dp(c,48));
+        Drawable fill=new RippleDrawable(ColorStateList.valueOf(0x14735081),surface(c,Color.WHITE,LINE,9),null);
+        button.setBackground(new InsetDrawable(fill,0,dp(c,8),0,dp(c,8)));
+        button.setPadding(dp(c,10),dp(c,8),dp(c,10),dp(c,8));
+        return button;
+    }
     static View dialogField(Context c,View field){
         LinearLayout frame=column(c);frame.setPadding(dp(c,24),dp(c,16),dp(c,24),dp(c,8));frame.addView(field,new LinearLayout.LayoutParams(-1,-2));return frame;
     }
     static void searchIcon(EditText input){
-        Context c=input.getContext();Symbol icon=new Symbol("search",MUTED);icon.setBounds(0,0,dp(c,18),dp(c,18));input.setCompoundDrawablesRelative(icon,null,null,null);input.setCompoundDrawablePadding(dp(c,10));
+        Context c=input.getContext();Symbol icon=new Symbol("search",MUTED);icon.setBounds(0,0,dp(c,20),dp(c,20));input.setCompoundDrawablesRelative(icon,null,null,null);input.setCompoundDrawablePadding(dp(c,10));
     }
     static ImageButton iconButton(Context c, String icon, String description, Runnable click) {
         ImageButton b = new ImageButton(c); b.setMinimumWidth(dp(c,48));b.setMinimumHeight(dp(c,48));b.setScaleType(ImageView.ScaleType.FIT_CENTER);b.setImageDrawable(new Symbol(icon,GREEN)); b.setContentDescription(description);
@@ -122,8 +238,9 @@ final class Ui {
     }
     static LinearLayout toolbar(Context c,String title,String icon,Runnable click){
         LinearLayout bar = new LinearLayout(c); bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(c,12),dp(c,4),dp(c,16),dp(c,4));
+        bar.setPadding(dp(c,14),dp(c,6),dp(c,14),dp(c,14));
         ImageButton arrow = iconButton(c,icon,icon.equals("menu")?"Открыть меню":icon.equals("close")?"Закрыть":"Назад",click);
+        if(!icon.equals("menu"))arrow.setBackground(new RippleDrawable(ColorStateList.valueOf(0x227D628F),new InsetDrawable(surface(c,Color.WHITE,LINE,12),dp(c,2)),null));
         bar.addView(arrow,new LinearLayout.LayoutParams(dp(c,48),dp(c,48)));
         TextView name=heading(c,title);name.setPadding(dp(c,8),0,0,0);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(name,new LinearLayout.LayoutParams(0,-2,1));return bar;
@@ -135,13 +252,17 @@ final class Ui {
         }); ViewCompat.requestApplyInsets(root);
     }
     static final class Symbol extends Drawable {
-        private final String kind; private final int size; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float horizontalOffset;private final String kind; private final int size; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         Symbol(String kind,int color){this(kind,color,24);}
         Symbol(String kind, int color,int size) { this.size=size;this.kind = kind; p.setColor(color); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.7f); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); }
         public void draw(Canvas c) {
-            c.save(); c.translate(getBounds().left,getBounds().top); c.scale(getBounds().width()/24f,getBounds().height()/24f);
+            c.save(); c.translate(getBounds().left+horizontalOffset,getBounds().top); c.scale(getBounds().width()/24f,getBounds().height()/24f);
             Path path = new Path();
             switch(kind) {
+                case "grip": for(int x=9;x<=15;x+=6)for(int y=6;y<=18;y+=6)c.drawCircle(x,y,.7f,p);break;
+                case "bookmark": path.moveTo(6,3);path.lineTo(18,3);path.lineTo(18,21);path.lineTo(12,17);path.lineTo(6,21);path.close();c.drawPath(path,p);break;
+                case "plus": c.drawLine(12,5,12,19,p);c.drawLine(5,12,19,12,p);break;
+                case "sort": c.drawLine(8,3,8,21,p);c.drawLine(16,3,16,21,p);path.moveTo(4,7);path.lineTo(8,3);path.lineTo(12,7);path.moveTo(12,17);path.lineTo(16,21);path.lineTo(20,17);c.drawPath(path,p);break;
                 case "globe": c.drawCircle(12,12,9,p);c.drawOval(8,3,16,21,p);c.drawLine(3,12,21,12,p);break;
                 case "refresh": c.drawArc(4,4,20,20,45,285,false,p);path.moveTo(20,4);path.lineTo(20,10);path.lineTo(14,10);c.drawPath(path,p);break;
                 case "link": c.save();c.rotate(45,12,12);c.drawRoundRect(8,2,16,13,4,4,p);c.drawRoundRect(8,11,16,22,4,4,p);c.restore();break;
@@ -174,6 +295,9 @@ final class Ui {
                 case "scissors": c.drawCircle(6,7,3,p);c.drawCircle(6,17,3,p);c.drawLine(8.5f,9,21,18,p);c.drawLine(8.5f,15,21,6,p);break;
                 case "game": c.drawRoundRect(3,7,21,18,4,4,p);c.drawLine(8,10,8,15,p);c.drawLine(5.5f,12.5f,10.5f,12.5f,p);c.drawCircle(16,11,1,p);c.drawCircle(18,14,1,p);break;
                 case "book-open": path.moveTo(3,5);path.quadTo(8,4,12,8);path.quadTo(16,4,21,5);path.lineTo(21,19);path.quadTo(16,18,12,21);path.quadTo(8,18,3,19);path.close();c.drawPath(path,p);c.drawLine(12,8,12,21,p);break;
+                case "book-check": path.moveTo(4,19);path.quadTo(4,17,6,17);path.lineTo(20,17);path.moveTo(6,3);path.lineTo(20,3);path.lineTo(20,21);path.lineTo(6,21);path.quadTo(4,21,4,19);path.lineTo(4,5);path.quadTo(4,3,6,3);path.moveTo(9,9);path.lineTo(11,11);path.lineTo(15,7);c.drawPath(path,p);break;
+                case "chart": c.drawLine(4,15,4,21,p);c.drawLine(9,12,9,21,p);c.drawLine(14,14,14,21,p);c.drawLine(19,9,19,21,p);path.moveTo(3,10);path.lineTo(9,4);path.lineTo(14,7);path.lineTo(21,2);c.drawPath(path,p);break;
+                case "tags": path.moveTo(3,7);path.lineTo(3,14);path.lineTo(11,22);path.lineTo(20,13);path.lineTo(13,6);path.close();path.moveTo(6,3);path.lineTo(16,3);path.lineTo(23,10);path.lineTo(23,14);c.drawPath(path,p);c.drawCircle(8,11,1,p);break;
                 case "images": c.drawRoundRect(5,3,21,18,2,2,p);c.drawCircle(10,8,1.5f,p);path.moveTo(5,16);path.lineTo(11,10);path.lineTo(15,14);path.lineTo(18,11);path.lineTo(21,14);path.moveTo(3,7);path.lineTo(3,21);path.lineTo(18,21);c.drawPath(path,p);break;
                 case "palette": c.drawOval(3,3,21,20,p);c.drawCircle(8,8,1,p);c.drawCircle(13,6,1,p);c.drawCircle(17,9,1,p);c.drawCircle(8,14,1,p);c.drawOval(13,13,19,18,p);break;
                 case "library": c.drawRect(4,4,8,20,p);c.drawRect(10,3,14,20,p);c.save();c.rotate(-10,18,12);c.drawRect(16,4,20,20,p);c.restore();break;
@@ -184,6 +308,10 @@ final class Ui {
                 case "music": c.drawLine(9,5,9,17,p);c.drawLine(9,5,19,3,p);c.drawLine(19,3,19,15,p);c.drawCircle(6,18,3,p);c.drawCircle(16,16,3,p);break;
                 case "heart": path.moveTo(12,21);path.cubicTo(9,17,3,14,3,8);path.cubicTo(3,3,10,2,12,7);path.cubicTo(14,2,21,3,21,8);path.cubicTo(21,14,15,17,12,21);c.drawPath(path,p);break;
                 case "star": for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;float radius=i%2==0?9:4;float px=12+(float)Math.cos(a)*radius,py=12+(float)Math.sin(a)*radius;if(i==0)path.moveTo(px,py);else path.lineTo(px,py);}path.close();c.drawPath(path,p);break;
+                case "map-pin": path.moveTo(20,10);path.cubicTo(20,16,12,22,12,22);path.cubicTo(12,22,4,16,4,10);path.cubicTo(4,0,20,0,20,10);path.close();c.drawPath(path,p);c.drawCircle(12,10,3,p);break;
+                case "barcode": for(int x:new int[]{3,6,8,11,14,17,20})c.drawLine(x,5,x,19,p);break;
+                case "archive": c.drawRect(3,3,21,7,p);c.drawRect(5,7,19,21,p);c.drawLine(10,11,14,11,p);break;
+                case "upload": c.drawLine(12,16,12,3,p);path.moveTo(7,8);path.lineTo(12,3);path.lineTo(17,8);path.moveTo(3,16);path.lineTo(3,21);path.lineTo(21,21);path.lineTo(21,16);c.drawPath(path,p);break;
                 case "map": path.moveTo(3,6);path.lineTo(9,3);path.lineTo(15,6);path.lineTo(21,3);path.lineTo(21,18);path.lineTo(15,21);path.lineTo(9,18);path.lineTo(3,21);path.close();c.drawPath(path,p);c.drawLine(9,3,9,18,p);c.drawLine(15,6,15,21,p);break;
                 case "compass": c.drawCircle(12,12,9,p);path.moveTo(15,7);path.lineTo(13,13);path.lineTo(7,17);path.lineTo(10,10);path.close();c.drawPath(path,p);break;
                 case "cooking": c.drawRoundRect(4,9,20,19,2,2,p);c.drawLine(2,9,22,9,p);c.drawLine(9,5,15,5,p);c.drawLine(6,22,18,22,p);break;

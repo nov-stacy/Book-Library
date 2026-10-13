@@ -97,7 +97,7 @@ final class LibraryBackup {
                 int location=row.optInt("location",0);if(location<0||location>2)throw new IOException("Некорректное местонахождение книги");
                 String readOn=row.optString("readOn","");if(!ReadingDate.valid(readOn))throw new IOException("Некорректная дата прочтения");
                 int status=row.getInt("status");long date=row.getLong("addedAt");
-                if(!Book.validId(key)||(!isbn.isEmpty()&&(!isbn.equals(Isbn.normalize(isbn))||(!Book.isLocalId(key)&&!isbn.equals(key))))||(isbn.isEmpty()&&!Book.isLocalId(key))||!codes.add(key)||title.trim().isEmpty()||title.length()>10000||author.length()>10000||date<0||status<0||status>3)throw new IOException("Некорректные данные книги в копии");
+                if(!Book.validId(key)||(!isbn.isEmpty()&&!isbn.equals(Isbn.normalize(isbn)))||!codes.add(key)||title.trim().isEmpty()||title.length()>10000||author.length()>10000||date<0||status<0||status>3)throw new IOException("Некорректные данные книги в копии");
                 boolean cover=row.getBoolean("cover");String coverName="covers/"+key+".jpg";
                 if(cover!=names.contains(coverName)||(cover&&new File(directory,coverName).length()==0))throw new IOException("В копии отсутствует обложка или нарушена структура");
                 names.remove(coverName);books.add(new Book(key,isbn,title,author,date,ReadingStatus.fromId(status),BookLocation.fromId(location),readOn));

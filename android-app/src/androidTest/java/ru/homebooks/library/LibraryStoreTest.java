@@ -13,6 +13,14 @@ public class LibraryStoreTest {
         try{store.save(new Book(book,"Крещение огнём","",1));store.save(new Book(issue,"Мир фантастики № 7","",2));long series=store.createBookSeries("Ведьмак",BookSeries.BOOKS,8),periodical=store.createBookSeries("Мир фантастики",BookSeries.PERIODICAL,null);store.setBookSeries(book,series,"5","","");store.setBookSeries(issue,periodical,"","7","2025-07");assertEquals(series,store.bookSeriesIdForBook(book).longValue());assertEquals("5",store.bookSeriesMembership(book).position);assertEquals("2025-07",store.bookSeriesMembership(issue).issueDate);store.updateBookSeries(series,"Сага о Ведьмаке",9);assertEquals(Integer.valueOf(9),store.bookSeries(series).totalParts);store.deleteBookSeries(series);assertNull(store.bookSeriesIdForBook(book));assertNotNull(store.find(book));store.close();store=new LibraryStore(context,name);assertEquals("Мир фантастики",store.bookSeries(periodical).name);}
         finally{store.close();context.deleteDatabase(name);}
     }
+    @Test public void seriesEditorMembershipSavePreservesMetadataAndMovesSelectedBooks(){
+        android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();String name="series-members-"+java.util.UUID.randomUUID()+".db";LibraryStore store=new LibraryStore(context,name);String first=Book.newLocalId(),second=Book.newLocalId(),third=Book.newLocalId();
+        try{
+            store.save(new Book(first,"Первая","",1));store.save(new Book(second,"Вторая","",2));store.save(new Book(third,"Третья","",3));long series=store.createBookSeries("Сага",BookSeries.BOOKS,3),other=store.createBookSeries("Другая",BookSeries.BOOKS,null);store.setBookSeries(first,series,"1","","");store.setBookSeries(second,other,"9","","");
+            store.saveBookSeriesWithMembers(series,"Новая сага",BookSeries.BOOKS,4,java.util.Arrays.asList(first,second));assertEquals("Новая сага",store.bookSeries(series).name);assertEquals("1",store.bookSeriesMembership(first).position);assertEquals(series,store.bookSeriesIdForBook(second).longValue());assertEquals("",store.bookSeriesMembership(second).position);
+            store.saveBookSeriesWithMembers(series,"Новая сага",BookSeries.BOOKS,4,java.util.Collections.singleton(second));assertNull(store.bookSeriesIdForBook(first));assertNotNull(store.find(first));long created=store.saveBookSeriesWithMembers(-1,"Новый журнал",BookSeries.PERIODICAL,8,java.util.Collections.singleton(third));assertEquals(created,store.bookSeriesIdForBook(third).longValue());assertNull(store.bookSeries(created).totalParts);
+        }finally{store.close();context.deleteDatabase(name);}
+    }
     @Test public void readingChallengesPersistAndCanBeRemoved(){
         android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();String name="challenges-"+java.util.UUID.randomUUID()+".db";LibraryStore store=new LibraryStore(context,name);
         try{store.setReadingChallenge(2026,30);store.setReadingChallenge(2025,24);assertEquals(Integer.valueOf(30),store.readingChallenge(2026));store.setReadingChallenge(2026,36);store.close();store=new LibraryStore(context,name);assertEquals(Integer.valueOf(36),store.readingChallenges().get(2026));store.deleteReadingChallenge(2026);assertNull(store.readingChallenge(2026));try{store.setReadingChallenge(2026,0);fail();}catch(IllegalArgumentException expected){}}
@@ -54,6 +62,17 @@ public class LibraryStoreTest {
             store.saveEdited(new Book(id,"Книга","Автор",42,ReadingStatus.NONE,BookLocation.PARENTS,"2025-01-01"));
             store.close();store=new LibraryStore(context,name);
             assertEquals(BookLocation.PARENTS,store.find(id).location);assertEquals(ReadingStatus.READ,store.find(id).status);
+        }finally{store.close();context.deleteDatabase(name);}
+    }
+
+    @Test public void editedIsbnKeepsStableBookIdAndRejectsAnotherBooksIsbn(){
+        android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();String name="edit-isbn-"+java.util.UUID.randomUUID()+".db";LibraryStore store=new LibraryStore(context,name);
+        String id=Book.newLocalId(),other=Book.newLocalId(),oldIsbn="9780306406157",newIsbn="9780804429573",otherIsbn="9785042296574";
+        try{
+            store.save(new Book(id,oldIsbn,"Первая","",1,ReadingStatus.NONE,BookLocation.HOME,""));store.save(new Book(other,otherIsbn,"Вторая","",2,ReadingStatus.NONE,BookLocation.HOME,""));
+            store.saveEdited(new Book(id,newIsbn,"Первая","",1,ReadingStatus.NONE,BookLocation.HOME,""));assertNull(store.findByIsbn(oldIsbn));assertEquals(id,store.findByIsbn(newIsbn).id);assertNotNull(store.find(id));
+            try{store.saveEdited(new Book(id,otherIsbn,"Первая","",1,ReadingStatus.NONE,BookLocation.HOME,""));fail("Duplicate ISBN must fail");}catch(IllegalStateException expected){}
+            assertEquals(newIsbn,store.find(id).isbn);assertEquals(other,store.findByIsbn(otherIsbn).id);
         }finally{store.close();context.deleteDatabase(name);}
     }
 

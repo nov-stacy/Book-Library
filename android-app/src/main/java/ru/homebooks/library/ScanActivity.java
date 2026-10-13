@@ -53,7 +53,7 @@ public final class ScanActivity extends ComponentActivity {
         LinearLayout controls=Ui.column(this);controls.setPadding(Ui.dp(this,16),Ui.dp(this,12),Ui.dp(this,16),Ui.dp(this,12));
         Button torchButton=Ui.button(this,"Включить фонарик",()->{});
         torchButton.setOnClickListener(v->{if(camera!=null&&camera.getCameraInfo().hasFlashUnit()){torch=!torch;camera.getCameraControl().enableTorch(torch);torchButton.setText(torch?"Выключить фонарик":"Включить фонарик");}else showMessage("На этой камере нет фонарика.");});
-        controls.addView(torchButton,new LinearLayout.LayoutParams(-1,-2));root.addView(controls);
+        controls.addView(torchButton,new LinearLayout.LayoutParams(-1,-2));root.addView(controls);Ui.comfortableButtons(controls);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera();
         else permission.launch(Manifest.permission.CAMERA);
     }

@@ -8,6 +8,21 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
 public class ParallelBookLookupTest {
+    @Test public void cancellingCallerInterruptsAllRunningSources()throws Exception{
+        CountDownLatch started=new CountDownLatch(2),interrupted=new CountDownLatch(2);AtomicInteger calls=new AtomicInteger();
+        BookLookup service=new BookLookup((url,limit)->{
+            calls.incrementAndGet();started.countDown();
+            try{new CountDownLatch(1).await();throw new AssertionError("Request must be interrupted");}
+            catch(InterruptedException e){interrupted.countDown();Thread.currentThread().interrupt();throw new InterruptedIOException();}
+        },bytes->bytes);
+        ExecutorService caller=Executors.newSingleThreadExecutor();
+        try{
+            Future<?> work=caller.submit(()->service.findCover("9785041729820"));
+            assertTrue(started.await(3,TimeUnit.SECONDS));work.cancel(true);
+            assertTrue("Every running source must stop",interrupted.await(3,TimeUnit.SECONDS));
+            assertEquals("Queued fallback sources must not start after cancellation",2,calls.get());
+        }finally{caller.shutdownNow();}
+    }
     private static byte[] bytes(String s){return s.getBytes(StandardCharsets.UTF_8);}
     @Test public void publisherPrefixPrioritizesFirstPair(){
         assertEquals("АСТ",BookLookup.sourceOrder("9785171708894",true).get(0));

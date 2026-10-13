@@ -22,7 +22,21 @@ final class BookSeries {
     }
     static String memberLabel(BookSeries series,Member member){
         if(series==null||member==null)return "";
-        if(series.kind==PERIODICAL){String number=member.issueNumber.isEmpty()?"":member.issueNumber.startsWith("№")?member.issueNumber:"№ "+member.issueNumber;String date=member.issueDate.isEmpty()?"":ReadingDate.label(member.issueDate);return number+(number.isEmpty()||date.isEmpty()?"":" · ")+date;}
+        if(series.kind==PERIODICAL){String number=member.issueNumber.isEmpty()?"":member.issueNumber.startsWith("№")?member.issueNumber:"№ "+member.issueNumber;return number;}
         return member.position.isEmpty()?series.name:series.name+" · книга "+member.position;
+    }
+    static int compareMemberNumbers(BookSeries series,Member a,Member b,boolean descending){
+        String left=series.kind==PERIODICAL?a.issueNumber:a.position,right=series.kind==PERIODICAL?b.issueNumber:b.position;
+        if(left.isEmpty()||right.isEmpty())return left.isEmpty()?(right.isEmpty()?a.bookId.compareTo(b.bookId):1):-1;
+        int result=compareNumbers(left,right);if(result==0)result=a.bookId.compareTo(b.bookId);return descending?-result:result;
+    }
+    static int compareNumbers(String left,String right){
+        left=left.replaceFirst("^№\\s*","").toLowerCase(Locale.ROOT);right=right.replaceFirst("^№\\s*","").toLowerCase(Locale.ROOT);
+        int a=0,b=0;while(a<left.length()&&b<right.length()){
+            char ac=left.charAt(a),bc=right.charAt(b);boolean ad=ac>='0'&&ac<='9',bd=bc>='0'&&bc<='9';
+            if(ad&&bd){int ae=a,be=b;while(ae<left.length()&&left.charAt(ae)>='0'&&left.charAt(ae)<='9')ae++;while(be<right.length()&&right.charAt(be)>='0'&&right.charAt(be)<='9')be++;
+                int compared=new java.math.BigInteger(left.substring(a,ae)).compareTo(new java.math.BigInteger(right.substring(b,be)));if(compared!=0)return compared;a=ae;b=be;
+            }else{int compared=Character.compare(ac,bc);if(compared!=0)return compared;a++;b++;}
+        }int remaining=Integer.compare(left.length()-a,right.length()-b);return remaining!=0?remaining:left.compareTo(right);
     }
 }

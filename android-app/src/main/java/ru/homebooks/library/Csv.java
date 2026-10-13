@@ -46,7 +46,8 @@ public final class Csv {
             String rawIsbn=isbn<0?"":values.get(isbn).trim();String code=rawIsbn.isEmpty()?"":Isbn.normalize(rawIsbn);
             if(code==null)throw new IOException(error+"некорректный ISBN");
             String key=identity<0?"":values.get(identity).trim();
-            if(!key.isEmpty()&&(!Book.validId(key)||(!code.isEmpty()&&!Book.isLocalId(key)&&!key.equals(code))||(code.isEmpty()&&!Book.isLocalId(key))))throw new IOException(error+"некорректный ID книги");
+            // The stable key may contain the original ISBN, even after it was edited or cleared.
+            if(!key.isEmpty()&&!Book.validId(key))throw new IOException(error+"некорректный ID книги");
             String actualIsbn=code;
             if(!key.isEmpty())code=key;else if(code.isEmpty())code=Book.newLocalId();
             String name=unescape(values.get(title)),by=author<0?"":unescape(values.get(author));

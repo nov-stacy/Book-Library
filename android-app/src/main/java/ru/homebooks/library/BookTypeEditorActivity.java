@@ -19,17 +19,23 @@ public final class BookTypeEditorActivity extends ComponentActivity {
     private Button iconButton,save;
     private String selectedIcon="tag";
     private int selectedColor=BookType.PALETTE[0];
-    private boolean syncing;
+    private boolean syncing, draftReady;
+    private Bundle restoredDraft;
+    private EditorOperation operation;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);app=(LibraryApp)getApplication();typeId=getIntent().getLongExtra("typeId",-1);
+        restoredDraft=state;
+        operation=new androidx.lifecycle.ViewModelProvider(this).get(EditorOperation.class);
+        operation.state.observe(this,this::renderOperation);
+        getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){public void handleOnBackPressed(){leave();}});
         boolean editingRequested=typeId>=0;
-        app.io.execute(()->{try{List<BookType> loaded=app.store.bookTypes();BookType editing=null;for(BookType type:loaded)if(type.id==typeId)editing=type;BookType ready=editing;runOnUiThread(()->{if(isDestroyed())return;if(editingRequested&&ready==null){Toast.makeText(this,"Тип книги уже удалён",Toast.LENGTH_LONG).show();finish();return;}types=loaded;if(ready!=null){selectedIcon=ready.icon;selectedColor=ready.color;}else{int[] suggestions=BookType.suggestions(types,1);if(suggestions.length>0)selectedColor=suggestions[0];}render(ready);});}
+        app.io.execute(()->{try{List<BookType> loaded=app.store.bookTypes();BookType editing=null;for(BookType type:loaded)if(type.id==typeId)editing=type;BookType ready=editing;runOnUiThread(()->{if(isDestroyed()||isFinishing())return;if(editingRequested&&ready==null){Toast.makeText(this,"Тип книги уже удалён",Toast.LENGTH_LONG).show();finish();return;}types=loaded;if(ready!=null){selectedIcon=ready.icon;selectedColor=ready.color;}else{int[] suggestions=BookType.suggestions(types,1);if(suggestions.length>0)selectedColor=suggestions[0];}if(restoredDraft!=null&&restoredDraft.getBoolean("typeDraft")){selectedIcon=restoredDraft.getString("icon","tag");selectedColor=restoredDraft.getInt("color",selectedColor);}render(ready);});}
             catch(Exception e){runOnUiThread(()->{Toast.makeText(this,"Не удалось открыть тип книги",Toast.LENGTH_LONG).show();finish();});}});
     }
 
     private void render(BookType editing){
-        LinearLayout root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);setContentView(root);Ui.insets(root);root.addView(Ui.toolbar(this,editing==null?"Новый тип":"Редактировать тип",this::finish));
+        LinearLayout root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);setContentView(root);Ui.insets(root);root.addView(Ui.toolbar(this,editing==null?"Новый тип":"Редактировать тип",this::leave));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout body=Ui.column(this);body.setPadding(Ui.dp(this,16),Ui.dp(this,4),Ui.dp(this,16),Ui.dp(this,24));scroll.addView(body);
         body.addView(Ui.eyebrow(this,"НАЗВАНИЕ"));Ui.gap(body,8);name=Ui.input(this,"");name.setSingleLine(true);name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});if(editing!=null)name.setText(editing.name);body.addView(name);Ui.gap(body,22);
         body.addView(Ui.eyebrow(this,"ИКОНКА"));Ui.gap(body,8);iconButton=Ui.collectionButton(this,BookType.iconLabel(selectedIcon),this::chooseIcon);updateIconButton();body.addView(iconButton);Ui.gap(body,22);
@@ -38,11 +44,35 @@ public final class BookTypeEditorActivity extends ComponentActivity {
         hex=Ui.input(this,"#RRGGBB");hex.setSingleLine(true);hex.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);hex.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});custom.addView(hex,new LinearLayout.LayoutParams(0,-2,1));body.addView(custom);Ui.gap(body,10);
         body.addView(Ui.quietAction(this,"Выбрать другой цвет","palette",this::chooseCustomColor),new LinearLayout.LayoutParams(-1,-2));Ui.gap(body,22);
         LinearLayout preview=Ui.column(this);Ui.pad(preview,14);preview.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,12));LinearLayout previewRow=new LinearLayout(this);previewRow.setGravity(Gravity.CENTER_VERTICAL);ImageView previewIcon=new ImageView(this);previewIcon.setTag("preview-icon");previewRow.addView(previewIcon,new LinearLayout.LayoutParams(Ui.dp(this,36),Ui.dp(this,36)));TextView previewName=Ui.text(this,editing==null?"Название типа":editing.name,16);previewName.setTag("preview-name");previewName.setPadding(Ui.dp(this,12),0,0,0);previewRow.addView(previewName);preview.addView(previewRow);body.addView(preview);
-        LinearLayout footer=Ui.column(this);footer.setPadding(Ui.dp(this,16),Ui.dp(this,8),Ui.dp(this,16),Ui.dp(this,8));save=Ui.primary(this,"Сохранить",this::save);footer.addView(save,new LinearLayout.LayoutParams(-1,-2));Ui.gap(footer,10);Button cancel=Ui.quietAction(this,"Отмена",this::finish);cancel.setGravity(Gravity.CENTER);footer.addView(cancel,new LinearLayout.LayoutParams(-1,-2));
-        if(editing!=null){Ui.gap(footer,10);footer.addView(Ui.dangerAction(this,"Удалить тип",this::confirmDelete),new LinearLayout.LayoutParams(-1,-2));}root.addView(footer);
+        LinearLayout footer=Ui.column(this);footer.setPadding(Ui.dp(this,16),Ui.dp(this,8),Ui.dp(this,16),Ui.dp(this,8));save=Ui.primary(this,"Сохранить",this::save);footer.addView(save,new LinearLayout.LayoutParams(-1,-2));Ui.gap(footer,10);Button cancel=Ui.quietAction(this,"Отмена",this::leave);cancel.setGravity(Gravity.CENTER);footer.addView(cancel,new LinearLayout.LayoutParams(-1,-2));
+        if(editing!=null){Ui.gap(footer,10);footer.addView(Ui.dangerAction(this,"Удалить тип",this::confirmDelete),new LinearLayout.LayoutParams(-1,-2));}root.addView(footer);Ui.comfortableButtons(root);
         hex.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(Editable e){}public void onTextChanged(CharSequence s,int a,int b,int c){if(syncing)return;try{selectedColor=BookType.parseColor(s.toString());hex.setError(null);syncColor();}catch(IllegalArgumentException ignored){save.setEnabled(false);}}});
         name.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void afterTextChanged(Editable e){}public void onTextChanged(CharSequence s,int a,int b,int c){updatePreview();}});
         syncColor();updatePreview();
+        if(restoredDraft!=null&&restoredDraft.getBoolean("typeDraft")){
+            name.setText(restoredDraft.getString("name",""));
+            hex.setText(restoredDraft.getString("hex",BookType.hex(selectedColor)));
+        }
+        draftReady=true;renderOperation(operation.state.getValue());
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state){
+        if(draftReady){state.putBoolean("typeDraft",true);state.putString("name",name.getText().toString());state.putString("hex",hex.getText().toString());state.putString("icon",selectedIcon);state.putInt("color",selectedColor);}
+        else if(restoredDraft!=null)state.putAll(restoredDraft);
+        super.onSaveInstanceState(state);
+    }
+    private void leave(){if(!operation.busy())finish();}
+    private void renderOperation(EditorOperation.State state){
+        if(isFinishing()||isDestroyed())return;
+        if(state.id!=null){setResult(RESULT_OK,new Intent().putExtra("typeId",state.id.longValue()));finish();return;}
+        if(!draftReady)return;
+        EditorOperation.enable(findViewById(android.R.id.content),!state.busy);
+        if(!state.busy){
+            boolean valid;try{BookType.parseColor(hex.getText().toString());valid=true;}catch(IllegalArgumentException e){valid=false;}
+            for(BookType type:types)if(type.id!=typeId&&type.color==selectedColor)valid=false;
+            save.setEnabled(valid);
+            if(state.error!=null)name.setError(state.error instanceof android.database.sqlite.SQLiteConstraintException?"Название или цвет уже используется":"Не удалось сохранить изменения. Повторите попытку.");
+        }
     }
 
     private ImageButton colorButton(int color){ImageButton button=new ImageButton(this);button.setContentDescription("Выбрать цвет "+BookType.hex(color));button.setPadding(Ui.dp(this,7),Ui.dp(this,7),Ui.dp(this,7),Ui.dp(this,7));button.setMinimumHeight(Ui.dp(this,48));button.setImageDrawable(selectedColor==color?new Ui.Symbol("check",Color.WHITE):null);button.setBackground(colorBackground(color,selectedColor==color));button.setOnClickListener(v->{selectedColor=color;syncColor();});button.setTag(color);return button;}
@@ -51,7 +81,7 @@ public final class BookTypeEditorActivity extends ComponentActivity {
         syncing=true;hex.setText(BookType.hex(selectedColor));hex.setSelection(hex.length());syncing=false;
         View sample=((ViewGroup)hex.getParent()).findViewWithTag("sample");if(sample!=null)sample.setBackground(colorBackground(selectedColor,true));
         BookType owner=null;for(BookType type:types)if(type.id!=typeId&&type.color==selectedColor){owner=type;break;}
-        if(owner!=null){hex.setError("Этот цвет уже использует тип «"+owner.name+"»");save.setEnabled(false);}else{hex.setError(null);save.setEnabled(true);}
+        if(owner!=null){hex.setError("Этот цвет уже использует тип «"+owner.name+"»");save.setEnabled(false);}else{hex.setError(null);save.setEnabled(!operation.busy());}
         ViewGroup root=(ViewGroup)hex.getRootView();updateColorButtons(root);updatePreview();
     }
     private void updateColorButtons(ViewGroup parent){for(int i=0;i<parent.getChildCount();i++){View child=parent.getChildAt(i);if(child instanceof ImageButton&&child.getTag() instanceof Integer){int color=(Integer)child.getTag();((ImageButton)child).setImageDrawable(color==selectedColor?new Ui.Symbol("check",Color.WHITE):null);child.setBackground(colorBackground(color,color==selectedColor));}if(child instanceof ViewGroup)updateColorButtons((ViewGroup)child);}}
@@ -78,9 +108,21 @@ public final class BookTypeEditorActivity extends ComponentActivity {
     private SeekBar slider(int progress,int max){SeekBar bar=new SeekBar(this);bar.setMax(max);bar.setProgress(progress);return bar;}
 
     private void save(){
-        String value=name.getText().toString().trim();if(value.isEmpty()){name.setError("Введите название");return;}for(BookType type:types)if(type.id!=typeId&&type.name.equalsIgnoreCase(value)){name.setError("Тип с таким названием уже есть");return;}for(BookType type:types)if(type.id!=typeId&&type.color==selectedColor){hex.setError("Этот цвет уже использует тип «"+type.name+"»");return;}
-        save.setEnabled(false);app.io.execute(()->{try{if(typeId<0)typeId=app.store.createBookType(value,selectedIcon,selectedColor);else app.store.updateBookType(typeId,value,selectedIcon,selectedColor);runOnUiThread(()->{setResult(RESULT_OK,new Intent().putExtra("typeId",typeId));finish();});}
-            catch(Exception e){runOnUiThread(()->{save.setEnabled(true);if(e instanceof android.database.sqlite.SQLiteConstraintException)name.setError("Название или цвет уже используется");else Toast.makeText(this,"Не удалось сохранить тип",Toast.LENGTH_LONG).show();});}});
+        if(operation.busy())return;
+        String value=name.getText().toString().trim();
+        if(value.isEmpty()){name.setError("Введите название");return;}
+        try{selectedColor=BookType.parseColor(hex.getText().toString());}catch(IllegalArgumentException e){hex.setError("Введите цвет #RRGGBB");return;}
+        for(BookType type:types){
+            if(type.id!=typeId&&type.name.equalsIgnoreCase(value)){name.setError("Тип с таким названием уже есть");return;}
+            if(type.id!=typeId&&type.color==selectedColor){hex.setError("Этот цвет уже использует тип «"+type.name+"»");return;}
+        }
+        long target=typeId;String icon=selectedIcon;int color=selectedColor;
+        operation.start(store->{if(target<0)return store.createBookType(value,icon,color);store.updateBookType(target,value,icon,color);return target;});
     }
-    private void confirmDelete(){BookType type=null;for(BookType item:types)if(item.id==typeId)type=item;String label=type==null?name.getText().toString():type.name;new AlertDialog.Builder(this).setTitle("Удалить тип?").setMessage("«"+label+"» будет удалён. Книги останутся в библиотеке без типа.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{save.setEnabled(false);app.io.execute(()->{try{app.store.deleteBookType(typeId);runOnUiThread(()->{setResult(RESULT_OK);finish();});}catch(Exception e){runOnUiThread(()->{save.setEnabled(true);Toast.makeText(this,"Не удалось удалить тип",Toast.LENGTH_LONG).show();});}});}).show();}
+    private void confirmDelete(){
+        if(operation.busy())return;
+        long target=typeId;
+        new AlertDialog.Builder(this).setTitle("Удалить тип?").setMessage("Книги останутся в библиотеке без типа.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->operation.start(store->{store.deleteBookType(target);return target;})).show();
+    }
 }

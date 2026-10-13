@@ -16,16 +16,12 @@ final class WebDiscovery {
         return find(title,author,isbn,System.nanoTime()+TimeUnit.SECONDS.toNanos(12),c->false,false);
     }
     TitleBookSearch.Result find(String title,String author,String isbn,long deadline,TitleBookSearch.CoverCheck usableCover,boolean coverOnly){
-        BookLookup.LookupControl control=new BookLookup.LookupControl();control.deadline=deadline;
+        BookLookup.LookupControl control=new BookLookup.LookupControl();control.parent=BookLookup.ACTIVE.get();control.deadline=Math.min(deadline,control.parent==null?Long.MAX_VALUE:control.parent.deadline);
         ExecutorService worker=Executors.newSingleThreadExecutor();
         Future<TitleBookSearch.Result> job=worker.submit(()->{BookLookup.ACTIVE.set(control);try{
-            TitleBookSearch.Result result=search(title,author,isbn);
-            if(!coverOnly)return result;
-            List<TitleBookSearch.Candidate> valid=new ArrayList<>();
-            for(TitleBookSearch.Candidate c:result.candidates)if(!c.book.cover.isEmpty()&&usableCover.test(c))valid.add(c);
-            return new TitleBookSearch.Result(valid,result.incomplete);
+            return search(title,author,isbn,usableCover,coverOnly);
         }finally{BookLookup.ACTIVE.remove();}});
-        try{return job.get(Math.max(1,deadline-System.nanoTime()),TimeUnit.NANOSECONDS);}
+        try{return job.get(Math.max(1,control.deadline-System.nanoTime()),TimeUnit.NANOSECONDS);}
         catch(InterruptedException e){Thread.currentThread().interrupt();return new TitleBookSearch.Result(Collections.emptyList(),true);}
         catch(ExecutionException|TimeoutException e){return new TitleBookSearch.Result(Collections.emptyList(),true);}
         finally{control.cancel();job.cancel(true);worker.shutdownNow();}
@@ -34,9 +30,9 @@ final class WebDiscovery {
         BookLookup.LookupControl control=BookLookup.ACTIVE.get();control.check();
         byte[] data=transport.get(url,3_000_000);control.check();return new String(data,StandardCharsets.UTF_8);
     }
-    private TitleBookSearch.Result search(String title,String author,String isbn)throws IOException{
+    private TitleBookSearch.Result search(String title,String author,String isbn,TitleBookSearch.CoverCheck usableCover,boolean coverOnly)throws IOException{
         String code=Isbn.normalize(isbn),query="\""+title.replace('"',' ').trim()+"\" "+author+" книга";
-        List<String> queries=new ArrayList<>();if(code!=null)queries.add("\""+code+"\" книга");queries.add(query);
+        List<String> queries=new ArrayList<>();if(code!=null)queries.add("\""+code+"\" книга");if(!title.trim().isEmpty())queries.add(query);
         List<TitleBookSearch.Candidate> found=new ArrayList<>();Set<String> visited=new HashSet<>();boolean incomplete=false;int tried=0;
         for(String q:queries){
             for(int engine=0;engine<2;engine++){
@@ -52,9 +48,10 @@ final class WebDiscovery {
                         if(host.equals("livelib.ru")||host.endsWith(".livelib.ru"))continue;
                         String html=text(url.toString());TitleBookSearch.Candidate candidate=null;
                         if(code!=null){BookLookup.Metadata exact=WebBookParser.parse(html,code,host);if(exact!=null)candidate=new TitleBookSearch.Candidate(exact.title,exact.author,exact.cover,host,code);}
-                        if(candidate==null)candidate=WebBookParser.byTitle(html,title,author,host);
-                        if(candidate!=null&&TitleBookSearch.relevant(candidate,title,author)){
-                            found.add(candidate);if(!candidate.book.cover.isEmpty())return new TitleBookSearch.Result(found,incomplete);
+                        if(candidate==null&&!title.trim().isEmpty())candidate=WebBookParser.byTitle(html,title,author,host);
+                        if(candidate!=null&&(title.trim().isEmpty()?code!=null&&code.equals(candidate.isbn):TitleBookSearch.relevant(candidate,title,author))){
+                            if(coverOnly&&(candidate.book.cover.isEmpty()||!usableCover.test(candidate)))continue;
+                            found.add(candidate);if(TitleBookSearch.strong(candidate,title,author,isbn))return new TitleBookSearch.Result(found,incomplete);
                         }
                     }catch(IOException e){incomplete=true;}
                 }

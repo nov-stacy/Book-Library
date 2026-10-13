@@ -33,7 +33,8 @@ public class CoverLoaderTest {
             app.io.submit(()->{app.store.save(new Book(first,"9780306406157","Первая","",0,ReadingStatus.NONE,BookLocation.HOME,""));app.store.save(new Book(second,"9785042296574","Вторая","",0,ReadingStatus.NONE,BookLocation.HOME,""));}).get();
             loader.enqueue(Arrays.asList(first,second));assertTrue(requested.await(5,TimeUnit.SECONDS));loader.cancel();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();CoverLoader.State cancelled=loader.state.getValue();assertTrue(cancelled.cancelled);assertFalse(cancelled.running);assertEquals(2,cancelled.total);assertEquals(0,cancelled.percent());assertTrue(app.getSharedPreferences(queue,0).getStringSet("isbns",Collections.emptySet()).isEmpty());
-            release.countDown();assertTrue(returned.await(5,TimeUnit.SECONDS));
+            // Cancellation must interrupt the in-flight request, without waiting for its response.
+            assertTrue(returned.await(5,TimeUnit.SECONDS));release.countDown();
             // A retry may start while the cancelled worker is unwinding.
             loader.enqueue(Collections.singleton(second));
             long until=System.currentTimeMillis()+5000;

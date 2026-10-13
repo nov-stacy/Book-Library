@@ -18,22 +18,27 @@ import androidx.activity.result.contract.ActivityResultContracts;
 
 public final class AddBookActivity extends ComponentActivity {
     private LibraryApp app;
+    private BookCardOperation saveOperation;
     private final java.util.Set<String> draftCollections=new java.util.LinkedHashSet<>();
     private final java.util.Set<String> originalCollections=new java.util.LinkedHashSet<>();
     private LinearLayout body;
+    private LinearLayout footerActions;
     private EditText title,author,isbnInput;
     private String isbn, draftTitle="",draftAuthor="",notice="",lastIsbn="",lastTitle="";
     private long addedAt;
     private String scanCoverBook, pendingScanUri;
     private boolean pendingCoverPhoto;
-    private String readOn="",originalReadOn="",knownIsbn="";
+    private String readOn="",originalReadOn="",knownIsbn="",originalKnownIsbn="";
     private Long draftTypeId,originalTypeId;
     private Long draftSeriesId,originalSeriesId;
     private int draftSeriesKind=-1,originalSeriesKind=-1;
     private String seriesPosition="",issueNumber="",issueDate="",originalSeriesPosition="",originalIssueNumber="",originalIssueDate="";
     private boolean busy, continuous, lookupEntry, editing, lastDuplicate;
     private int request;
-    private boolean manualEntry;
+    private java.util.concurrent.Future<?> networkTask;
+    private boolean manualEntry, coverSearch;
+    private int isbnScanMode,coverSearchScroll;
+    private String pendingIsbnInput;
     private String manualIsbn="";
     private boolean editMode, confirming, confirmationFlow, offerCover, duplicateCoverOffer;
     private String draftCoverPath;
@@ -44,9 +49,10 @@ public final class AddBookActivity extends ComponentActivity {
     private boolean reopenTypePicker;
     private ScrollView contentScroll;
     private boolean editorRendered;
+    private LinearLayout propertyPanel;
     private final ActivityResultLauncher<String> pickCover=registerForActivityResult(new ActivityResultContracts.GetContent(), uri->{if(uri!=null)previewCover(uri,true);});
-    private final ActivityResultLauncher<Intent> typeEditor=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{if(result.getResultCode()==RESULT_OK&&result.getData()!=null&&result.getData().hasExtra("typeId"))draftTypeId=result.getData().getLongExtra("typeId",-1);if(reopenTypePicker){reopenTypePicker=false;chooseType();}else editor();});
-    private final ActivityResultLauncher<Intent> seriesEditor=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{if(result.getResultCode()==RESULT_OK&&result.getData()!=null&&result.getData().hasExtra("seriesId")){draftSeriesId=result.getData().getLongExtra("seriesId",-1);draftSeriesKind=result.getData().getIntExtra("seriesKind",BookSeries.BOOKS);}editor();});
+    private final ActivityResultLauncher<Intent> typeEditor=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{if(result.getResultCode()==RESULT_OK&&result.getData()!=null&&result.getData().hasExtra("typeId"))draftTypeId=result.getData().getLongExtra("typeId",-1);if(reopenTypePicker){reopenTypePicker=false;chooseType();}else refreshProperties();});
+    private final ActivityResultLauncher<Intent> seriesEditor=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{if(result.getResultCode()==RESULT_OK&&result.getData()!=null&&result.getData().hasExtra("seriesId")){draftSeriesId=result.getData().getLongExtra("seriesId",-1);draftSeriesKind=result.getData().getIntExtra("seriesKind",BookSeries.BOOKS);}refreshProperties();});
     private final ActivityResultLauncher<Intent> editCover=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{
         if(result.getResultCode()!=RESULT_OK||result.getData()==null)return;
         String path=result.getData().getStringExtra("coverPath"),target=result.getData().getStringExtra("bookId");
@@ -65,28 +71,42 @@ public final class AddBookActivity extends ComponentActivity {
             if(scanned==null||scanned.getPages()==null||scanned.getPages().size()!=1){toast("Не удалось получить снимок. Попробуйте ещё раз.");return;}
             previewScannedCover(scanned.getPages().get(0).getImageUri());
         });
+    private final ActivityResultLauncher<Intent> isbnOnlyScan=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{
+        int mode=isbnScanMode;isbnScanMode=0;
+        if(result.getResultCode()==RESULT_OK&&result.getData()!=null){
+            String code=Isbn.normalize(result.getData().getStringExtra("isbn"));
+            if(code!=null){if(mode==1){newManualBook(code);return;}if(mode==2)pendingIsbnInput=code;}
+        }
+        if(mode==2)editIsbn();
+    });
     private final ActivityResultLauncher<Intent> scan=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{
         if(result.getResultCode()==RESULT_OK && result.getData()!=null){continuous=true;lookupEntry=true;openIsbn(result.getData().getStringExtra("isbn"));}
-        else{continuous=false;finish();}
+        else returnToSelection();
     });
     @Override public void onCreate(Bundle state){
         super.onCreate(state);app=(LibraryApp)getApplication();
+        saveOperation=new androidx.lifecycle.ViewModelProvider(this).get(BookCardOperation.class);
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){public void handleOnBackPressed(){leave();}});
-        if(state!=null){duplicateCoverOffer=state.getBoolean("duplicateCoverOffer");offerCover=state.getBoolean("offerCover");confirming=state.getBoolean("confirming");confirmationFlow=state.getBoolean("confirmationFlow");continuous=state.getBoolean("continuous");lookupEntry=state.getBoolean("lookupEntry");lastIsbn=state.getString("lastIsbn","");lastTitle=state.getString("lastTitle","");lastDuplicate=state.getBoolean("lastDuplicate");draftCoverPath=state.getString("draftCoverPath");scanCoverBook=state.getString("scanCoverBook");pendingScanUri=state.getString("pendingScanUri");pendingCoverPhoto=state.getBoolean("pendingCoverPhoto");java.util.ArrayList<String> groups=state.getStringArrayList("draftCollections");if(groups!=null)draftCollections.addAll(groups);java.util.ArrayList<String> originalGroups=state.getStringArrayList("originalCollections");if(originalGroups!=null)originalCollections.addAll(originalGroups);if(state.containsKey("draftTypeId"))draftTypeId=state.getLong("draftTypeId");if(state.containsKey("originalTypeId"))originalTypeId=state.getLong("originalTypeId");if(state.containsKey("draftSeriesId"))draftSeriesId=state.getLong("draftSeriesId");if(state.containsKey("originalSeriesId"))originalSeriesId=state.getLong("originalSeriesId");draftSeriesKind=state.getInt("draftSeriesKind",-1);originalSeriesKind=state.getInt("originalSeriesKind",-1);seriesPosition=state.getString("seriesPosition","");issueNumber=state.getString("issueNumber","");issueDate=state.getString("issueDate","");originalSeriesPosition=state.getString("originalSeriesPosition",seriesPosition);originalIssueNumber=state.getString("originalIssueNumber",issueNumber);originalIssueDate=state.getString("originalIssueDate",issueDate);knownIsbn=state.getString("knownIsbn","");readOn=state.getString("readOn","");originalReadOn=state.getString("originalReadOn",readOn);location=BookLocation.fromId(state.getInt("location",0));originalLocation=BookLocation.fromId(state.getInt("originalLocation",location.id));isbn=state.getString("isbn");if(knownIsbn.isEmpty()&&isbn!=null&&!Book.isLocalId(isbn))knownIsbn=isbn;draftTitle=state.getString("title","");draftAuthor=state.getString("author","");addedAt=state.getLong("date");notice=state.getString("notice","");readingStatus=ReadingStatus.fromId(state.getInt("readingStatus",0));originalReadingStatus=ReadingStatus.fromId(state.getInt("originalReadingStatus",readingStatus.id));editing=state.getBoolean("editing");editMode=state.getBoolean("editMode");originalTitle=state.getString("originalTitle",draftTitle);originalAuthor=state.getString("originalAuthor",draftAuthor);
+        if(state!=null){isbnScanMode=state.getInt("isbnScanMode");pendingIsbnInput=state.getString("pendingIsbnInput");duplicateCoverOffer=state.getBoolean("duplicateCoverOffer");offerCover=state.getBoolean("offerCover");confirming=state.getBoolean("confirming");confirmationFlow=state.getBoolean("confirmationFlow");continuous=state.getBoolean("continuous");lookupEntry=state.getBoolean("lookupEntry");lastIsbn=state.getString("lastIsbn","");lastTitle=state.getString("lastTitle","");lastDuplicate=state.getBoolean("lastDuplicate");draftCoverPath=state.getString("draftCoverPath");scanCoverBook=state.getString("scanCoverBook");pendingScanUri=state.getString("pendingScanUri");pendingCoverPhoto=state.getBoolean("pendingCoverPhoto");java.util.ArrayList<String> groups=state.getStringArrayList("draftCollections");if(groups!=null)draftCollections.addAll(groups);java.util.ArrayList<String> originalGroups=state.getStringArrayList("originalCollections");if(originalGroups!=null)originalCollections.addAll(originalGroups);if(state.containsKey("draftTypeId"))draftTypeId=state.getLong("draftTypeId");if(state.containsKey("originalTypeId"))originalTypeId=state.getLong("originalTypeId");if(state.containsKey("draftSeriesId"))draftSeriesId=state.getLong("draftSeriesId");if(state.containsKey("originalSeriesId"))originalSeriesId=state.getLong("originalSeriesId");draftSeriesKind=state.getInt("draftSeriesKind",-1);originalSeriesKind=state.getInt("originalSeriesKind",-1);seriesPosition=state.getString("seriesPosition","");issueNumber=state.getString("issueNumber","");issueDate=state.getString("issueDate","");originalSeriesPosition=state.getString("originalSeriesPosition",seriesPosition);originalIssueNumber=state.getString("originalIssueNumber",issueNumber);originalIssueDate=state.getString("originalIssueDate",issueDate);knownIsbn=state.getString("knownIsbn","");readOn=state.getString("readOn","");originalReadOn=state.getString("originalReadOn",readOn);location=BookLocation.fromId(state.getInt("location",0));originalLocation=BookLocation.fromId(state.getInt("originalLocation",location.id));isbn=state.getString("isbn");if(!state.containsKey("knownIsbn")&&isbn!=null&&!Book.isLocalId(isbn))knownIsbn=isbn;originalKnownIsbn=state.getString("originalKnownIsbn",knownIsbn);draftTitle=state.getString("title","");draftAuthor=state.getString("author","");addedAt=state.getLong("date");notice=state.getString("notice","");readingStatus=ReadingStatus.fromId(state.getInt("readingStatus",0));originalReadingStatus=ReadingStatus.fromId(state.getInt("originalReadingStatus",readingStatus.id));editing=state.getBoolean("editing");editMode=state.getBoolean("editMode");originalTitle=state.getString("originalTitle",draftTitle);originalAuthor=state.getString("originalAuthor",draftAuthor);
             confirming=false;confirmationFlow=false;
-            if(state.getBoolean("busy"))notice="Поиск прерван. Нажмите «Повторить поиск» или заполните карточку.";
-            if(isbn==null){manualIsbn=state.getString("manualIsbn","");if(state.getBoolean("manualEntry"))manualIsbnScreen();else selection();}else{editor();if(pendingScanUri!=null)previewCover(Uri.parse(pendingScanUri),pendingCoverPhoto);}return;}
+            busy=saveOperation.pending();
+            if(state.getBoolean("busy")&&!busy)notice=state.getBoolean("saving")?"Сохранение прервано. Проверьте карточку и повторите.":"Поиск прерван. Нажмите «Повторить поиск» или заполните карточку.";
+            if(isbn==null){manualIsbn=state.getString("manualIsbn","");if(state.getBoolean("manualEntry"))manualIsbnScreen();else selection();}else{editor();if(pendingScanUri!=null&&!busy)previewCover(Uri.parse(pendingScanUri),pendingCoverPhoto);}
+            saveOperation.state.observe(this,this::renderSave);return;}
         String existing=getIntent().getStringExtra("isbn");
         if(existing!=null){lookupEntry=false;openIsbn(existing);}else selection();
         if(Intent.ACTION_SEND.equals(getIntent().getAction()))sharePage(getIntent().getStringExtra(Intent.EXTRA_TEXT));
+        saveOperation.state.observe(this,this::renderSave);
     }
-    @Override protected void onSaveInstanceState(Bundle state){capture();state.putBoolean("manualEntry",manualEntry);state.putString("manualIsbn",manualEntry&&isbnInput!=null?isbnInput.getText().toString():manualIsbn);state.putBoolean("offerCover",offerCover);state.putBoolean("confirming",confirming);state.putBoolean("confirmationFlow",confirmationFlow);state.putBoolean("continuous",continuous);state.putBoolean("lookupEntry",lookupEntry);state.putString("lastIsbn",lastIsbn);state.putString("lastTitle",lastTitle);state.putBoolean("lastDuplicate",lastDuplicate);state.putString("draftCoverPath",draftCoverPath);state.putString("scanCoverBook",scanCoverBook);state.putString("pendingScanUri",pendingScanUri);state.putBoolean("pendingCoverPhoto",pendingCoverPhoto);state.putStringArrayList("draftCollections",new java.util.ArrayList<>(draftCollections));state.putStringArrayList("originalCollections",new java.util.ArrayList<>(originalCollections));if(draftTypeId!=null)state.putLong("draftTypeId",draftTypeId);if(originalTypeId!=null)state.putLong("originalTypeId",originalTypeId);if(draftSeriesId!=null)state.putLong("draftSeriesId",draftSeriesId);if(originalSeriesId!=null)state.putLong("originalSeriesId",originalSeriesId);state.putInt("draftSeriesKind",draftSeriesKind);state.putInt("originalSeriesKind",originalSeriesKind);state.putString("seriesPosition",seriesPosition);state.putString("issueNumber",issueNumber);state.putString("issueDate",issueDate);state.putString("originalSeriesPosition",originalSeriesPosition);state.putString("originalIssueNumber",originalIssueNumber);state.putString("originalIssueDate",originalIssueDate);state.putString("knownIsbn",knownIsbn);state.putString("readOn",readOn);state.putString("originalReadOn",originalReadOn);state.putInt("location",location.id);state.putInt("originalLocation",originalLocation.id);state.putString("isbn",isbn);state.putString("title",draftTitle);state.putString("author",draftAuthor);state.putLong("date",addedAt);state.putString("notice",notice);state.putBoolean("busy",busy);state.putInt("readingStatus",readingStatus.id);state.putInt("originalReadingStatus",originalReadingStatus.id);state.putBoolean("editing",editing);state.putBoolean("editMode",editMode);state.putString("originalTitle",originalTitle);state.putString("originalAuthor",originalAuthor);state.putBoolean("duplicateCoverOffer",duplicateCoverOffer);super.onSaveInstanceState(state);}
-    private void capture(){if(title!=null){draftTitle=title.getText().toString();draftAuthor=author.getText().toString();}}
+    @Override protected void onSaveInstanceState(Bundle state){state.putInt("isbnScanMode",isbnScanMode);state.putString("pendingIsbnInput",pendingIsbnInput);state.putBoolean("saving",saveOperation.pending());capture();state.putBoolean("manualEntry",manualEntry);state.putString("manualIsbn",manualEntry&&isbnInput!=null?isbnInput.getText().toString():manualIsbn);state.putBoolean("offerCover",offerCover);state.putBoolean("confirming",confirming);state.putBoolean("confirmationFlow",confirmationFlow);state.putBoolean("continuous",continuous);state.putBoolean("lookupEntry",lookupEntry);state.putString("lastIsbn",lastIsbn);state.putString("lastTitle",lastTitle);state.putBoolean("lastDuplicate",lastDuplicate);state.putString("draftCoverPath",draftCoverPath);state.putString("scanCoverBook",scanCoverBook);state.putString("pendingScanUri",pendingScanUri);state.putBoolean("pendingCoverPhoto",pendingCoverPhoto);state.putStringArrayList("draftCollections",new java.util.ArrayList<>(draftCollections));state.putStringArrayList("originalCollections",new java.util.ArrayList<>(originalCollections));if(draftTypeId!=null)state.putLong("draftTypeId",draftTypeId);if(originalTypeId!=null)state.putLong("originalTypeId",originalTypeId);if(draftSeriesId!=null)state.putLong("draftSeriesId",draftSeriesId);if(originalSeriesId!=null)state.putLong("originalSeriesId",originalSeriesId);state.putInt("draftSeriesKind",draftSeriesKind);state.putInt("originalSeriesKind",originalSeriesKind);state.putString("seriesPosition",seriesPosition);state.putString("issueNumber",issueNumber);state.putString("issueDate",issueDate);state.putString("originalSeriesPosition",originalSeriesPosition);state.putString("originalIssueNumber",originalIssueNumber);state.putString("originalIssueDate",originalIssueDate);state.putString("knownIsbn",knownIsbn);state.putString("originalKnownIsbn",originalKnownIsbn);state.putString("readOn",readOn);state.putString("originalReadOn",originalReadOn);state.putInt("location",location.id);state.putInt("originalLocation",originalLocation.id);state.putString("isbn",isbn);state.putString("title",draftTitle);state.putString("author",draftAuthor);state.putLong("date",addedAt);state.putString("notice",notice);state.putBoolean("busy",busy);state.putInt("readingStatus",readingStatus.id);state.putInt("originalReadingStatus",originalReadingStatus.id);state.putBoolean("editing",editing);state.putBoolean("editMode",editMode);state.putString("originalTitle",originalTitle);state.putString("originalAuthor",originalAuthor);state.putBoolean("duplicateCoverOffer",duplicateCoverOffer);super.onSaveInstanceState(state);}
+    private void capture(){if(title!=null){draftTitle=title.getText().toString();String entered=author.getText().toString();draftAuthor=entered.trim().equalsIgnoreCase("Не определено")||entered.trim().equalsIgnoreCase("Не определёно")?"":entered;}}
     private void shell(String eyebrow,String heading){
-        title=null;author=null;editorRendered=false;
+        title=null;author=null;propertyPanel=null;editorRendered=false;
         LinearLayout root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);setContentView(root);Ui.insets(root);
-        root.addView(Ui.toolbar(this,heading,editMode||duplicateCoverOffer?"close":"back",this::leave));
-        contentScroll=new ScrollView(this);contentScroll.setFillViewport(true);root.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));body=Ui.column(this);body.setPadding(Ui.dp(this,16),Ui.dp(this,16),Ui.dp(this,16),Ui.dp(this,24));contentScroll.addView(body);
+        LinearLayout toolbar=Ui.toolbar(this,heading,editMode||duplicateCoverOffer||coverSearch?"close":"back",this::leave);root.addView(toolbar);
+        contentScroll=new ScrollView(this);contentScroll.setFillViewport(true);root.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));body=Ui.column(this);body.setPadding(Ui.dp(this,16),0,Ui.dp(this,16),Ui.dp(this,24));contentScroll.addView(body);
+        footerActions=Ui.column(this);footerActions.setPadding(Ui.dp(this,16),Ui.dp(this,28),Ui.dp(this,16),Ui.dp(this,8));footerActions.setVisibility(View.GONE);root.addView(footerActions,new LinearLayout.LayoutParams(-1,-2));
+        if(!busy&&isbn!=null&&(editMode||!editing||duplicateCoverOffer)){footerActions.setVisibility(View.VISIBLE);footerActions.addView(Ui.primary(this,continuous?"Сохранить и сканировать дальше":"Сохранить книгу",this::save),new LinearLayout.LayoutParams(-1,-2));}
     }
     private void selection(){
         manualEntry=false;isbnInput=null;
@@ -95,11 +115,29 @@ public final class AddBookActivity extends ComponentActivity {
         ImageView icon=new ImageView(this);icon.setImageDrawable(new Ui.Symbol("scan",Ui.GREEN));card.addView(icon,new LinearLayout.LayoutParams(Ui.dp(this,56),Ui.dp(this,56)));Ui.gap(card,24);
         TextView title=Ui.text(this,"Сканируйте всю полку",22);title.setTypeface(Typeface.create("serif",Typeface.NORMAL));title.setGravity(Gravity.CENTER);card.addView(title);Ui.gap(card,24);
         card.addView(Ui.primary(this,"Начать сканирование",this::startScan),new LinearLayout.LayoutParams(-1,-2));body.addView(card);Ui.gap(body,24);
+        body.addView(Ui.action(this,"Сканировать ISBN без поиска","scan",()->{isbnScanMode=1;isbnOnlyScan.launch(new Intent(this,ScanActivity.class));}));Ui.gap(body,12);
         body.addView(Ui.action(this,"Ввести ISBN вручную",this::manualIsbnScreen),new LinearLayout.LayoutParams(-1,-2));
-        Ui.gap(body,12);body.addView(Ui.action(this,"Добавить без ISBN",()->{
-            draftCollections.clear();draftTypeId=null;originalTypeId=null;clearSeriesDraft();knownIsbn="";readOn="";originalReadOn="";isbn=Book.newLocalId();draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;location=BookLocation.HOME;
-            busy=false;editing=false;editMode=true;continuous=false;lookupEntry=false;notice="";editor();
-        }),new LinearLayout.LayoutParams(-1,-2));
+        Ui.gap(body,12);body.addView(Ui.action(this,"Добавить без ISBN",()->newManualBook("")),new LinearLayout.LayoutParams(-1,-2));Ui.comfortableButtons(body);
+    }
+    private void cancelAddOperation(){
+        ++request;
+        if(networkTask!=null){networkTask.cancel(true);networkTask=null;}
+        busy=false;
+    }
+    private void returnToSelection(){
+        cancelAddOperation();clearDraftCover();
+        continuous=false;lookupEntry=false;coverSearch=false;duplicateCoverOffer=false;offerCover=false;
+        scanCoverBook=null;pendingScanUri=null;pendingCoverPhoto=false;pendingIsbnInput=null;isbnScanMode=0;
+        manualIsbn="";notice="";draftTitle="";draftAuthor="";originalTitle="";originalAuthor="";
+        knownIsbn="";originalKnownIsbn="";readOn="";originalReadOn="";
+        location=BookLocation.HOME;originalLocation=BookLocation.HOME;
+        readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;
+        draftCollections.clear();originalCollections.clear();draftTypeId=null;originalTypeId=null;clearSeriesDraft();
+        selection();
+    }
+    private void newManualBook(String code){
+        clearDraftCover();draftCollections.clear();originalCollections.clear();draftTypeId=null;originalTypeId=null;clearSeriesDraft();knownIsbn=code;originalKnownIsbn=code;readOn="";originalReadOn="";isbn=Book.newLocalId();draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;location=BookLocation.HOME;
+        busy=false;editing=false;editMode=true;continuous=false;lookupEntry=false;notice="";editor();
     }
     private void manualIsbnScreen(){
         manualEntry=true;shell("ДОБАВЛЕНИЕ КНИГИ","Ввести ISBN");
@@ -109,7 +147,7 @@ public final class AddBookActivity extends ComponentActivity {
         isbnInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         isbnInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         isbnInput.setText(manualIsbn);isbnInput.setSelection(isbnInput.length());body.addView(isbnInput);Ui.gap(body,20);
-        body.addView(Ui.primary(this,"Найти книгу",this::submitManualIsbn),new LinearLayout.LayoutParams(-1,-2));
+        body.addView(Ui.primary(this,"Найти книгу",this::submitManualIsbn),new LinearLayout.LayoutParams(-1,-2));Ui.comfortableButtons(body);
         isbnInput.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){submitManualIsbn();return true;}return false;});
         isbnInput.requestFocus();
     }
@@ -126,11 +164,12 @@ public final class AddBookActivity extends ComponentActivity {
     private void openIsbn(String raw){
         clearDraftCover();duplicateCoverOffer=false;confirming=false;confirmationFlow=false;draftCollections.clear();
         String code=Book.isLocalId(raw)?raw:Isbn.normalize(raw);if(code==null){toast("Некорректный ISBN");return;}
-        knownIsbn=Book.isLocalId(code)?"":code;readOn="";originalReadOn="";isbn=code;location=BookLocation.HOME;readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;draftTypeId=null;originalTypeId=null;clearSeriesDraft();draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();busy=true;editing=false;editMode=false;notice="Проверяем вашу библиотеку…";editor();int token=++request;
-        app.io.execute(()->{try{Book found=app.store.find(code);if(found==null)found=app.store.findByIsbn(code);Book saved=found;boolean missingSavedCover=saved!=null&&!hasReadableCover(app.store.cover(saved.id));java.util.Set<String> savedGroups=new java.util.LinkedHashSet<>();Long savedType=null,savedSeries=null;BookSeries.Member savedMembership=null;int savedSeriesKind=-1;if(saved!=null){for(BookCollection group:app.store.collections())if(group.isbns.contains(saved.id))savedGroups.add(Long.toString(group.id));savedType=app.store.bookTypeIdForBook(saved.id);savedSeries=app.store.bookSeriesIdForBook(saved.id);savedMembership=app.store.bookSeriesMembership(saved.id);if(savedSeries!=null){BookSeries item=app.store.bookSeries(savedSeries);if(item!=null)savedSeriesKind=item.kind;}}Long readyType=savedType,readySeries=savedSeries;BookSeries.Member readyMembership=savedMembership;int readySeriesKind=savedSeriesKind;runOnUiThread(()->{if(!active(token))return;
-            if(saved!=null){isbn=saved.id;knownIsbn=saved.isbn;if(lookupEntry){lastIsbn=code;lastTitle=saved.title;lastDuplicate=true;busy=false;if(!missingSavedCover){continueAfterDuplicate();return;}duplicateCoverOffer=true;}
+        knownIsbn=Book.isLocalId(code)?"":code;originalKnownIsbn=knownIsbn;readOn="";originalReadOn="";isbn=code;location=BookLocation.HOME;readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;draftTypeId=null;originalTypeId=null;clearSeriesDraft();draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();busy=true;editing=false;editMode=false;notice="Проверяем вашу библиотеку…";editor();int token=++request;
+        boolean searchByIsbn=lookupEntry&&!Book.isLocalId(code);
+        app.io.execute(()->{try{Book byId=app.store.find(code);Book found=searchByIsbn?app.store.findByIsbn(code):byId;if(found==null&&!searchByIsbn)found=app.store.findByIsbn(code);String newId=byId==null?code:Book.newLocalId();Book saved=found;boolean missingSavedCover=saved!=null&&!hasReadableCover(app.store.cover(saved.id));java.util.Set<String> savedGroups=new java.util.LinkedHashSet<>();Long savedType=null,savedSeries=null;BookSeries.Member savedMembership=null;int savedSeriesKind=-1;if(saved!=null){for(BookCollection group:app.store.collections())if(group.isbns.contains(saved.id))savedGroups.add(Long.toString(group.id));savedType=app.store.bookTypeIdForBook(saved.id);savedSeries=app.store.bookSeriesIdForBook(saved.id);savedMembership=app.store.bookSeriesMembership(saved.id);if(savedSeries!=null){BookSeries item=app.store.bookSeries(savedSeries);if(item!=null)savedSeriesKind=item.kind;}}Long readyType=savedType,readySeries=savedSeries;BookSeries.Member readyMembership=savedMembership;int readySeriesKind=savedSeriesKind;runOnUiThread(()->{if(!active(token))return;
+            if(saved!=null){isbn=saved.id;knownIsbn=saved.isbn;originalKnownIsbn=knownIsbn;if(lookupEntry){lastIsbn=code;lastTitle=saved.title;lastDuplicate=true;busy=false;if(!missingSavedCover){continueAfterDuplicate();return;}duplicateCoverOffer=true;}
                 draftCollections.clear();draftCollections.addAll(savedGroups);originalCollections.clear();originalCollections.addAll(savedGroups);draftTypeId=readyType;originalTypeId=readyType;draftSeriesId=readySeries;originalSeriesId=readySeries;draftSeriesKind=readySeriesKind;originalSeriesKind=readySeriesKind;seriesPosition=readyMembership==null?"":readyMembership.position;issueNumber=readyMembership==null?"":readyMembership.issueNumber;issueDate=readyMembership==null?"":readyMembership.issueDate;originalSeriesPosition=seriesPosition;originalIssueNumber=issueNumber;originalIssueDate=issueDate;busy=false;editing=true;editMode=false;readOn=saved.readOn;originalReadOn=readOn;readingStatus=saved.status;originalReadingStatus=readingStatus;location=saved.location;originalLocation=location;draftTitle=saved.title;draftAuthor=saved.author;originalTitle=saved.title;originalAuthor=saved.author;addedAt=saved.addedAt;notice="Сохранено на телефоне";editor();
-            }else if(Book.isLocalId(code)){busy=false;notice="Книга не найдена";toast(notice);finish();}else lookup(null);
+            }else if(Book.isLocalId(code)){busy=false;notice="Книга не найдена";toast(notice);finish();}else{isbn=newId;lookup(null);}
         });}catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;notice="Не удалось прочитать библиотеку. Попробуйте ещё раз.";editor();}});}});
     }
     private static boolean hasReadableCover(java.io.File file){
@@ -143,8 +182,8 @@ public final class AddBookActivity extends ComponentActivity {
         if(continuous)startScan();else{setResult(RESULT_OK,new Intent().putExtra("savedIsbn",isbn).putExtra("savedTitle",lastTitle).putExtra("alreadySaved",true));finish();}
     }
     private void lookup(String page){
-        capture();confirming=false;busy=true;notice=page==null?"Ищем название и автора…":"Читаем данные на странице…";editor();int token=++request;String code=isbn;boolean existing=false;
-        app.network.execute(()->{
+        capture();confirming=false;busy=true;notice=page==null?"Ищем название и автора…":"Читаем данные на странице…";editor();int token=++request;String code=knownIsbn;boolean existing=false;
+        runNetwork(()->{
             BookLookup.Result result=page==null?new BookLookup().findMetadata(code):new BookLookup().fromPage(page,code);
             String coverPath=null;
             if(result.cover!=null)try{coverPath=writeCover(code,result.cover,existing);}catch(Exception ignored){}
@@ -174,7 +213,7 @@ public final class AddBookActivity extends ComponentActivity {
         capture();if(busy||draftTitle.trim().isEmpty())return;
         String name=draftTitle.trim(),writer=draftAuthor.trim(),code=knownIsbn;
         busy=true;notice="Ищем по названию…";editor();int token=++request;
-        app.network.execute(()->{
+        runNetwork(()->{
             TitleBookSearch.Result result=new BookLookup().findByTitle(name,writer,code);
             runOnUiThread(()->{if(!active(token))return;busy=false;
                 notice=result.candidates.isEmpty()?(result.incomplete?"Не удалось проверить все источники. Попробуйте ещё раз или заполните карточку вручную.":"По этому названию ничего не найдено. Уточните название или добавьте обложку самостоятельно."):"Выберите книгу и проверьте обложку.";
@@ -186,15 +225,15 @@ public final class AddBookActivity extends ComponentActivity {
         if(busy||(editing&&!duplicateCoverOffer))return;
         capture();String name=draftTitle.trim(),writer=draftAuthor.trim(),code=knownIsbn;
         if(name.isEmpty())return;
-        busy=true;notice="Ищем обложку по названию и сверяем ISBN…";editor();int token=++request;
-        app.network.execute(()->{
+        coverSearchScroll=contentScroll==null?0:contentScroll.getScrollY();coverSearch=true;busy=true;notice="Ищем обложку по названию и сверяем ISBN…";editor();int token=++request;
+        runNetwork(()->{
             try{
                 TitleBookSearch.Result found=new BookLookup().findCoverCandidates(name,writer,code);
                 java.util.List<TitleBookSearch.Candidate> covers=new java.util.ArrayList<>();
                 for(TitleBookSearch.Candidate candidate:found.candidates)if(!candidate.book.cover.isEmpty())covers.add(candidate);
                 TitleBookSearch.Result result=new TitleBookSearch.Result(covers,found.incomplete);
-                runOnUiThread(()->{if(!active(token))return;busy=false;editor();if(covers.isEmpty())missingCoverResult(found.incomplete);else showTitleCandidates(result,true);});
-            }catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;editor();missingCoverResult(true);}});}
+                runOnUiThread(()->{if(!active(token))return;coverSearch=false;busy=false;editor();if(covers.isEmpty())missingCoverResult(found.incomplete);else showTitleCandidates(result,true);});
+            }catch(Exception e){runOnUiThread(()->{if(active(token)){coverSearch=false;busy=false;editor();missingCoverResult(true);}});}
         });
     }
     private void missingCoverResult(boolean incomplete){
@@ -220,23 +259,28 @@ public final class AddBookActivity extends ComponentActivity {
         ScrollView scroll=new ScrollView(this);scroll.addView(list);dialog.setView(scroll);dialog.show();
     }
     private void previewTitleCandidate(TitleBookSearch.Candidate candidate,TitleBookSearch.Result candidates,boolean coverOnly){
-        busy=true;notice="Загружаем обложку для проверки…";editor();int token=++request;
-        app.network.execute(()->{
-            BookLookup.Result result=new BookLookup().previewTitle(candidate);
-            Bitmap bitmap=result.cover==null?null:BitmapFactory.decodeByteArray(result.cover,0,result.cover.length);
-            runOnUiThread(()->{if(!active(token)){if(bitmap!=null)bitmap.recycle();return;}busy=false;notice=coverOnly?"Проверьте найденную обложку.":"Проверьте найденную книгу.";editor();
-                if(coverOnly&&bitmap==null){missingCoverResult(true);return;}
-                LinearLayout content=Ui.column(this);Ui.pad(content,20);
-                ImageView image=new ImageView(this);image.setContentDescription("Обложка найденной книги");image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                if(bitmap!=null){image.setImageBitmap(bitmap);content.addView(image,new LinearLayout.LayoutParams(-1,Ui.dp(this,180)));Ui.gap(content,16);}
-                content.addView(Ui.text(this,result.title,18));Ui.gap(content,8);
-                if(!result.author.isEmpty()){content.addView(Ui.muted(this,result.author,15));Ui.gap(content,8);}
-                content.addView(Ui.muted(this,candidate.book.source+"\n"+candidate.editionNote(knownIsbn),14));
-                ScrollView scroll=new ScrollView(this);scroll.addView(content);
-                android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(coverOnly?"Найденная обложка":"Это ваша книга?").setView(scroll)
-                    .setPositiveButton(coverOnly?"Использовать обложку":"Да, использовать",(d,w)->{if(coverOnly)saveScannedCover(isbn,result.cover);else applyTitleCandidate(result);})
-                    .setNegativeButton("Назад",(d,w)->{if(candidates.candidates.size()>1)showTitleCandidates(candidates,coverOnly);}).create();
-                dialog.setOnDismissListener(d->{image.setImageDrawable(null);if(bitmap!=null)bitmap.recycle();});dialog.show();
+        coverSearch=false;busy=false;notice="";editor();int token=++request;
+        BookLookup.Result[] selected={new BookLookup.Result(candidate.book.title,candidate.book.author,null,"")};Bitmap[] preview={null};
+        LinearLayout content=Ui.column(this);Ui.pad(content,20);
+        ImageView image=new ImageView(this);image.setContentDescription("Обложка найденной книги");image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageDrawable(new Ui.Symbol("book",Ui.GREEN));
+        if(!candidate.book.cover.isEmpty()){content.addView(image,new LinearLayout.LayoutParams(-1,Ui.dp(this,180)));Ui.gap(content,16);}
+        content.addView(Ui.text(this,candidate.book.title,18));Ui.gap(content,8);
+        if(!candidate.book.author.isEmpty()){content.addView(Ui.muted(this,candidate.book.author,15));Ui.gap(content,8);}
+        content.addView(Ui.muted(this,candidate.book.source+"\n"+candidate.editionNote(knownIsbn),14));
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);
+        Runnable cancelPreview=()->{if(request==token){++request;if(networkTask!=null){networkTask.cancel(true);networkTask=null;}}};
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(coverOnly?"Найденная обложка":"Это ваша книга?").setView(scroll)
+            .setPositiveButton(coverOnly?"Использовать обложку":"Да, использовать",(d,w)->{BookLookup.Result result=selected[0];cancelPreview.run();if(coverOnly)saveScannedCover(isbn,result.cover);else applyTitleCandidate(result);})
+            .setNegativeButton("Назад",(d,w)->{cancelPreview.run();if(candidates.candidates.size()>1)showTitleCandidates(candidates,coverOnly);}).create();
+        dialog.setOnDismissListener(d->{cancelPreview.run();image.setImageDrawable(null);if(preview[0]!=null){preview[0].recycle();preview[0]=null;}});dialog.show();
+        if(coverOnly)dialog.getButton(-1).setEnabled(false);
+        if(candidate.book.cover.isEmpty()){if(coverOnly){dialog.dismiss();missingCoverResult(true);}return;}
+        runNetwork(()->{
+            BookLookup.Result result=new BookLookup().previewTitle(candidate);Bitmap bitmap=result.cover==null?null:BitmapFactory.decodeByteArray(result.cover,0,result.cover.length);
+            runOnUiThread(()->{if(!active(token)||!dialog.isShowing()){if(bitmap!=null)bitmap.recycle();return;}
+                if(coverOnly&&bitmap==null){dialog.dismiss();missingCoverResult(true);return;}
+                selected[0]=result;if(bitmap!=null){preview[0]=bitmap;image.setImageBitmap(bitmap);}else image.setVisibility(View.GONE);
+                if(coverOnly)dialog.getButton(-1).setEnabled(true);
             });
         });
     }
@@ -268,11 +312,11 @@ public final class AddBookActivity extends ComponentActivity {
     private void clearDraftCover(){String path=draftCoverPath;draftCoverPath=null;deleteDraftFile(path);}
     private void deleteDraftFile(String path){if(path!=null)app.io.execute(()->new java.io.File(path).delete());}
     private ImageButton copyTitleButton(){
-        return Ui.iconButton(this,"copy","Копировать название",()->{
+        ImageButton button=Ui.iconButton(this,"copy","Копировать название",()->{
             String name=title==null?draftTitle:title.getText().toString();
             android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
             if(clipboard!=null){clipboard.setPrimaryClip(ClipData.newPlainText("Название книги",name));toast("Название скопировано");}
-        });
+        });button.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x14735081),Ui.surface(this,Color.WHITE,Ui.LINE,12),null));return button;
     }
     private void addTitleInput(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
@@ -290,40 +334,49 @@ public final class AddBookActivity extends ComponentActivity {
         body.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     private TextView cardDetail(LinearLayout details,String icon,String label,String value){
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(Ui.dp(this,55));row.setPadding(Ui.dp(this,15),Ui.dp(this,10),Ui.dp(this,15),Ui.dp(this,10));
-        ImageView image=new ImageView(this);image.setImageDrawable(new Ui.Symbol(icon,Ui.GREEN));image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));
-        LinearLayout words=Ui.column(this);words.setPadding(Ui.dp(this,12),0,0,0);words.addView(Ui.muted(this,label,12));Ui.gap(words,3);TextView text=Ui.text(this,value,15);text.setMaxLines(2);text.setEllipsize(TextUtils.TruncateAt.END);words.addView(text);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(Ui.dp(this,64));row.setPadding(Ui.dp(this,14),Ui.dp(this,12),Ui.dp(this,14),Ui.dp(this,12));
+        ImageView image=new ImageView(this);image.setImageDrawable(new Ui.Symbol(icon,Ui.GREEN));image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(image,new LinearLayout.LayoutParams(Ui.dp(this,19),Ui.dp(this,19)));
+        LinearLayout words=Ui.column(this);words.setPadding(Ui.dp(this,12),0,0,0);words.addView(Ui.muted(this,label,12));Ui.gap(words,2);TextView text=Ui.text(this,value,15);words.addView(text);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         if(details.getChildCount()>0)Ui.divider(details);details.addView(row);return text;
     }
     private void beginBookEdit(){
-        originalLocation=location;originalReadOn=readOn;originalTitle=draftTitle;originalAuthor=draftAuthor;originalCollections.clear();originalCollections.addAll(draftCollections);originalTypeId=draftTypeId;originalSeriesId=draftSeriesId;originalSeriesKind=draftSeriesKind;originalSeriesPosition=seriesPosition;originalIssueNumber=issueNumber;originalIssueDate=issueDate;originalReadingStatus=readingStatus;editMode=true;editor();
+        originalLocation=location;originalReadOn=readOn;originalKnownIsbn=knownIsbn;originalTitle=draftTitle;originalAuthor=draftAuthor;originalCollections.clear();originalCollections.addAll(draftCollections);originalTypeId=draftTypeId;originalSeriesId=draftSeriesId;originalSeriesKind=draftSeriesKind;originalSeriesPosition=seriesPosition;originalIssueNumber=issueNumber;originalIssueDate=issueDate;originalReadingStatus=readingStatus;editMode=true;editor();
     }
     private void bookCard(ImageView cover,String codeValue){
-        LinearLayout hero=new LinearLayout(this);hero.setGravity(Gravity.CENTER_VERTICAL);hero.addView(cover,new LinearLayout.LayoutParams(Ui.dp(this,112),Ui.dp(this,156)));
-        LinearLayout summary=Ui.column(this);summary.setPadding(Ui.dp(this,17),0,0,0);TextView name=Ui.heading(this,draftTitle);name.setTextSize(24);name.setMaxLines(3);name.setEllipsize(TextUtils.TruncateAt.END);summary.addView(name);Ui.gap(summary,8);
-        TextView byline=Ui.muted(this,draftAuthor.isEmpty()?"Автор не указан":draftAuthor,15);byline.setMaxLines(2);byline.setEllipsize(TextUtils.TruncateAt.END);summary.addView(byline);Ui.gap(summary,14);
-        Button status=Ui.button(this,readingStatus.label,this::chooseStatus);status.setTextSize(13);status.setTextColor(readingStatus.foreground);status.setBackground(Ui.round(readingStatus.background,this));status.setMinHeight(Ui.dp(this,38));status.setMinimumHeight(Ui.dp(this,38));status.setMinWidth(0);status.setMinimumWidth(0);status.setGravity(Gravity.CENTER);status.setPadding(Ui.dp(this,12),Ui.dp(this,6),Ui.dp(this,12),Ui.dp(this,6));Ui.Symbol down=new Ui.Symbol("down",readingStatus.foreground);down.setBounds(0,0,Ui.dp(this,13),Ui.dp(this,13));status.setCompoundDrawablesRelative(null,null,down,null);status.setCompoundDrawablePadding(Ui.dp(this,6));summary.addView(status,new LinearLayout.LayoutParams(-2,-2));hero.addView(summary,new LinearLayout.LayoutParams(0,-2,1));body.addView(hero);Ui.gap(body,20);
+        LinearLayout hero=new LinearLayout(this);hero.setGravity(Gravity.TOP);hero.addView(cover,new LinearLayout.LayoutParams(Ui.dp(this,104),Ui.dp(this,157)));
+        LinearLayout summary=Ui.column(this);summary.setPadding(Ui.dp(this,16),0,0,0);TextView name=Ui.heading(this,draftTitle);name.setTextSize(20);name.setLineSpacing(0,1.3f);name.setOnLongClickListener(v->{copyTitleButton().performClick();return true;});summary.addView(name);Ui.gap(summary,8);
+        TextView byline=Ui.muted(this,draftAuthor,14);byline.setVisibility(draftAuthor.isEmpty()?View.GONE:View.VISIBLE);summary.addView(byline);Ui.gap(summary,10);
+        Button status=Ui.button(this,readingStatus.label,this::chooseStatus);status.setTextSize(13);status.setTextColor(readingStatus.foreground);
+        android.graphics.drawable.Drawable statusFill=new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x14735081),Ui.round(readingStatus.background,this),null);
+        status.setBackground(new android.graphics.drawable.InsetDrawable(statusFill,0,Ui.dp(this,2),0,Ui.dp(this,2)));
+        status.setMinHeight(Ui.dp(this,48));status.setMinimumHeight(Ui.dp(this,48));status.setMinWidth(0);status.setMinimumWidth(0);status.setGravity(Gravity.CENTER);status.setPadding(Ui.dp(this,10),Ui.dp(this,10),Ui.dp(this,10),Ui.dp(this,10));Ui.Symbol down=new Ui.Symbol("down",readingStatus.foreground);down.setBounds(0,0,Ui.dp(this,13),Ui.dp(this,13));status.setCompoundDrawablesRelative(null,null,down,null);status.setCompoundDrawablePadding(Ui.dp(this,6));summary.addView(status,new LinearLayout.LayoutParams(-2,-2));hero.addView(summary,new LinearLayout.LayoutParams(0,-2,1));Ui.gap(body,4);body.addView(hero);Ui.gap(body,20);
 
-        LinearLayout details=Ui.column(this);details.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,18));
-        cardDetail(details,"history","Дата прочтения",ReadingDate.label(readOn));
-        cardDetail(details,"map","Местонахождение",location.label);
+        LinearLayout details=Ui.column(this);details.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,14));
+        if(readingStatus==ReadingStatus.READ||!readOn.isEmpty())cardDetail(details,"history","Дата прочтения",ReadingDate.label(readOn));
+        cardDetail(details,"map-pin","Местонахождение",location.label);
         TextView collectionName=cardDetail(details,"folder","Коллекция","Без коллекции");
         TextView typeName=cardDetail(details,"tag","Тип книги","Без типа");
-        TextView seriesName=cardDetail(details,"library","Серия","Вне серии");
-        cardDetail(details,"scan","ISBN",knownIsbn.isEmpty()?"Не указан":knownIsbn);body.addView(details);Ui.gap(body,12);
+        TextView seriesName=cardDetail(details,"library",draftSeriesKind==BookSeries.PERIODICAL?"Журнал":"Серия","Вне серии");
+        if(draftSeriesId!=null){String number=draftSeriesKind==BookSeries.PERIODICAL?issueNumber:seriesPosition;if(!number.isEmpty())cardDetail(details,"library",draftSeriesKind==BookSeries.PERIODICAL?"Номер выпуска":"Номер книги",number);}
+        cardDetail(details,"barcode","ISBN",knownIsbn.isEmpty()?"Не указан":knownIsbn);body.addView(details);Ui.gap(body,12);
 
         app.io.execute(()->{String label=BookCollection.label(app.store.collectionLabels(),codeValue);runOnUiThread(()->{if(!isDestroyed()&&collectionName.isAttachedToWindow())collectionName.setText(label);});});
-        app.io.execute(()->{BookType type=draftTypeId==null?null:app.store.bookType(draftTypeId);runOnUiThread(()->{if(!isDestroyed()&&typeName.isAttachedToWindow())typeName.setText(type==null?"Без типа":type.name);});});
-        if(draftSeriesId!=null){Long selected=draftSeriesId;app.io.execute(()->{BookSeries series=app.store.bookSeries(selected);String membership=series==null?"":BookSeries.memberLabel(series,app.store.bookSeriesMembership(codeValue));String label=series==null?"Вне серии":membership.isEmpty()?series.name:membership;runOnUiThread(()->{if(!isDestroyed()&&seriesName.isAttachedToWindow())seriesName.setText(label);});});}
+        Long selectedType=draftTypeId;
+        app.io.execute(()->{BookType type=selectedType==null?null:app.store.bookType(selectedType);runOnUiThread(()->{if(!isDestroyed()&&typeName.isAttachedToWindow()){
+            typeName.setText(type==null?"Без типа":type.name);
+            ImageView typeIcon=(ImageView)((ViewGroup)typeName.getParent().getParent()).getChildAt(0);
+            typeIcon.setImageDrawable(new Ui.Symbol(type==null?"tag":type.icon,type==null?Ui.MUTED:type.color));
+        }});});
+        if(draftSeriesId!=null){Long selected=draftSeriesId;app.io.execute(()->{BookSeries series=app.store.bookSeries(selected);String label=series==null?"Вне серии":series.name;runOnUiThread(()->{if(!isDestroyed()&&seriesName.isAttachedToWindow())seriesName.setText(label);});});}
 
-        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);Button delete=Ui.textButton(this,"Удалить",this::confirmDelete);delete.setTextColor(0xFF984C52);delete.setGravity(Gravity.CENTER);delete.setMinHeight(Ui.dp(this,52));delete.setMinimumHeight(Ui.dp(this,52));actions.addView(delete,new LinearLayout.LayoutParams(0,-2,.7f));
-        Button edit=Ui.withIcon(this,Ui.primary(this,"Редактировать",this::beginBookEdit),"edit",Color.WHITE);edit.setGravity(Gravity.CENTER);LinearLayout.LayoutParams editLayout=new LinearLayout.LayoutParams(0,-2,1.3f);editLayout.setMarginStart(Ui.dp(this,10));actions.addView(edit,editLayout);body.addView(actions);
+        footerActions.setVisibility(View.VISIBLE);Button edit=Ui.withIcon(this,Ui.primary(this,"Редактировать",this::beginBookEdit),"edit",Color.WHITE);edit.setGravity(Gravity.CENTER);footerActions.addView(edit,new LinearLayout.LayoutParams(-1,-2));Ui.gap(footerActions,8);
+        Button delete=Ui.dangerAction(this,"Удалить книгу",this::confirmDelete);delete.setGravity(Gravity.CENTER);footerActions.addView(delete,new LinearLayout.LayoutParams(-1,-2));
     }
     private void editor(){
         int restoreScroll=editMode&&editorRendered&&contentScroll!=null?contentScroll.getScrollY():0;
         shell(editing?"ВАША КОЛЛЕКЦИЯ":"ДОБАВЛЕНИЕ КНИГИ",busy?"Подождите немного":!editing?"Добавить книгу":duplicateCoverOffer?"Уже в библиотеке":editMode?"Редактирование":editing?"О книге":"Карточка книги");
         editorRendered=true;ScrollView readyScroll=contentScroll;if(restoreScroll>0)readyScroll.post(()->readyScroll.scrollTo(0,restoreScroll));
-        TextView code=Ui.muted(this,knownIsbn.isEmpty()?"ISBN не указан":"ISBN "+knownIsbn,13);code.setGravity(Gravity.CENTER);if(editing&&!duplicateCoverOffer&&(editMode||busy)){body.addView(code);Ui.gap(body,16);}
+        TextView code=Ui.muted(this,knownIsbn.isEmpty()?"ISBN не указан":"ISBN "+knownIsbn,13);code.setGravity(Gravity.CENTER);if(editing&&!duplicateCoverOffer&&busy){body.addView(code);Ui.gap(body,16);}
         if(busy){
             LinearLayout progress=Ui.column(this);progress.setGravity(Gravity.CENTER);Ui.pad(progress,28);progress.setBackground(Ui.round(Ui.TINT,this));
             progress.addView(new Ui.ShelfArt(this),new LinearLayout.LayoutParams(-1,Ui.dp(this,150)));Ui.gap(progress,20);progress.addView(new ProgressBar(this),new LinearLayout.LayoutParams(Ui.dp(this,32),Ui.dp(this,32)));Ui.gap(progress,20);
@@ -333,30 +386,14 @@ public final class AddBookActivity extends ComponentActivity {
         ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setContentDescription("Обложка книги");cover.setImageDrawable(new Ui.Symbol("book",Ui.GREEN));
         cover.setBackground(Ui.surface(this,Ui.TINT,Ui.LINE,4));cover.setClipToOutline(true);
 
-        String codeValue=isbn;String coverPath=draftCoverPath!=null?draftCoverPath:editing?app.store.cover(codeValue).getAbsolutePath():null;app.io.execute(()->{Bitmap bitmap=coverPath==null?null:BitmapFactory.decodeFile(coverPath);if(bitmap!=null)runOnUiThread(()->{if(!isDestroyed())cover.setImageBitmap(bitmap);});});
+        String codeValue=isbn;String coverPath=draftCoverPath!=null?draftCoverPath:editing?app.store.cover(codeValue).getAbsolutePath():null;
+        if(coverPath!=null)app.uiCache.bindCover(cover,codeValue,new java.io.File(coverPath),Ui.dp(this,320));
         if(!editMode){bookCard(cover,codeValue);return;}
-        LinearLayout.LayoutParams coverLayout=new LinearLayout.LayoutParams(Ui.dp(this,112),Ui.dp(this,156));coverLayout.gravity=Gravity.CENTER_HORIZONTAL;body.addView(cover,coverLayout);Ui.gap(body,20);
-        body.addView(Ui.quietAction(this,"Обработать обложку","crop",this::formatCurrentCover));Ui.gap(body,12);
-        body.addView(Ui.action(this,"Сканировать обложку","document-scan",this::startCoverScan));Ui.gap(body,12);
-        body.addView(Ui.action(this,"Загрузить обложку","image",()->{capture();pickCover.launch("image/*");}));Ui.gap(body,20);
+        cover.setScaleType(ImageView.ScaleType.CENTER_CROP);title=Ui.input(this,"Название книги");title.setText(draftTitle);body.addView(new Ui.CoverTitleRow(this,cover,title,this::coverActions),new LinearLayout.LayoutParams(-1,-2));
         if(notice.startsWith("Не удалось")){TextView note=Ui.muted(this,notice,14);body.addView(note);Ui.gap(body,20);}
-        body.addView(Ui.eyebrow(this,"НАЗВАНИЕ"));Ui.gap(body,8);title=Ui.input(this,"Название книги");title.setText(draftTitle);addTitleInput();Ui.gap(body,12);titleSearchButton();
-        body.addView(Ui.eyebrow(this,"АВТОР"));Ui.gap(body,8);author=Ui.input(this,"Имя автора");author.setText(draftAuthor);body.addView(author);Ui.gap(body,24);
-        LinearLayout properties=Ui.column(this);properties.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,12));
-        properties.addView(Ui.property(this,"Статус",readingStatus==ReadingStatus.NONE?"Без статуса":readingStatus.label,Ui.INK,this::chooseStatus));Ui.divider(properties);
-        Ui.PropertyRow collectionRow=Ui.property(this,"Коллекция",draftCollections.isEmpty()?"Выбрать коллекцию":"Выбранная коллекция",Ui.INK,()->{
-            capture();CollectionUi.forDraft(this,new java.util.LinkedHashSet<>(draftCollections),values->{draftCollections.clear();draftCollections.addAll(values);},this::editor);
-        });properties.addView(collectionRow);Ui.divider(properties);
-        Ui.PropertyRow typeRow=Ui.property(this,"Тип книги","Без типа",Ui.INK,this::chooseType);properties.addView(typeRow);Ui.divider(properties);
-        addSeriesProperties(properties);
-        properties.addView(Ui.property(this,"Местонахождение",location.label,Ui.INK,this::chooseLocation));Ui.divider(properties);
-        properties.addView(Ui.property(this,"Дата прочтения",ReadingDate.label(readOn),Ui.INK,this::chooseReadDate));body.addView(properties);Ui.gap(body,20);
-        java.util.Set<String> selected=new java.util.LinkedHashSet<>(draftCollections);
-        app.io.execute(()->{java.util.List<String> labels=new java.util.ArrayList<>();for(BookCollection group:app.store.collections())if(selected.contains(Long.toString(group.id)))labels.add(group.name);
-            runOnUiThread(()->{if(!isDestroyed())collectionRow.setValue(labels.isEmpty()?"Выбрать коллекцию":String.join(", ",labels));});});
-        updateTypeRow(typeRow);
-        body.addView(Ui.primary(this,"Сохранить книгу",this::save));Ui.gap(body,12);
-        if(editing){Button cancel=Ui.quietAction(this,"Отмена",this::cancelEdit);cancel.setGravity(Gravity.CENTER);body.addView(cancel);return;}
+        TextView authorLabel=Ui.text(this,"Автор",13);authorLabel.setTextColor(Ui.GREEN);body.addView(authorLabel);Ui.gap(body,6);author=Ui.input(this,"Имя автора");author.setText(draftAuthor);body.addView(author);Ui.gap(body,20);
+        propertyPanel=Ui.column(this);propertyPanel.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,14));populateProperties();body.addView(propertyPanel);Ui.gap(body,20);
+        if(editing){Ui.gap(footerActions,8);Button cancel=Ui.quietAction(this,"Отмена",this::cancelEdit);cancel.setGravity(Gravity.CENTER);footerActions.addView(cancel,new LinearLayout.LayoutParams(-1,-2));return;}
         if(Book.isLocalId(isbn))return;
         body.addView(Ui.quietAction(this,"Повторить поиск","refresh",()->{lookupEntry=false;lookup(null);}));Ui.gap(body,12);
         body.addView(Ui.quietAction(this,"Найти в интернете","globe",()->{
@@ -374,21 +411,15 @@ public final class AddBookActivity extends ComponentActivity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView cover=new ImageView(this);cover.setContentDescription("Обложка книги");cover.setImageDrawable(new Ui.Symbol("book",Ui.GREEN));cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setBackground(Ui.surface(this,Ui.TINT,Ui.LINE,6));
         row.addView(cover,new LinearLayout.LayoutParams(Ui.dp(this,66),Ui.dp(this,91)));
-        LinearLayout words=Ui.column(this);words.setPadding(Ui.dp(this,16),0,0,0);words.addView(Ui.text(this,"Обложка",16));Ui.gap(words,7);words.addView(Ui.muted(this,draftCoverPath==null?"Нет обложки":"Обложка выбрана",13));row.addView(words,new LinearLayout.LayoutParams(0,-2,1));body.addView(row);Ui.gap(body,18);
-        if(draftCoverPath!=null){String path=draftCoverPath;app.io.execute(()->{Bitmap bitmap=BitmapFactory.decodeFile(path);if(bitmap!=null)runOnUiThread(()->{if(!isDestroyed())cover.setImageBitmap(bitmap);});});
+        LinearLayout words=Ui.column(this);words.setPadding(Ui.dp(this,16),0,0,0);words.addView(Ui.text(this,"Обложка",16));row.addView(words,new LinearLayout.LayoutParams(0,-2,1));body.addView(row);Ui.gap(body,18);
+        if(draftCoverPath!=null){app.uiCache.bindCover(cover,isbn,new java.io.File(draftCoverPath),Ui.dp(this,320));
             body.addView(Ui.quietAction(this,"Изменить обложку","edit",this::coverActions));
         }else coverButtons();
-        Ui.gap(body,18);LinearLayout properties=Ui.column(this);properties.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,12));
-        properties.addView(Ui.property(this,"Статус",readingStatus==ReadingStatus.NONE?"Без статуса":readingStatus.label,Ui.INK,this::chooseStatus));Ui.divider(properties);
-        Ui.PropertyRow collection=Ui.property(this,"Коллекция",draftCollections.isEmpty()?"Без коллекции":"Выбрана",Ui.INK,()->{capture();CollectionUi.forDraft(this,new java.util.LinkedHashSet<>(draftCollections),values->{draftCollections.clear();draftCollections.addAll(values);},this::editor);});properties.addView(collection);Ui.divider(properties);
-        java.util.Set<String> selected=new java.util.LinkedHashSet<>(draftCollections);app.io.execute(()->{java.util.List<String> labels=new java.util.ArrayList<>();for(BookCollection group:app.store.collections())if(selected.contains(Long.toString(group.id)))labels.add(group.name);runOnUiThread(()->{if(!isDestroyed())collection.setValue(labels.isEmpty()?"Без коллекции":String.join(", ",labels));});});
-        Ui.PropertyRow type=Ui.property(this,"Тип книги","Без типа",Ui.INK,this::chooseType);properties.addView(type);updateTypeRow(type);Ui.divider(properties);
-        addSeriesProperties(properties);
-        properties.addView(Ui.property(this,"Местонахождение",location.label,Ui.INK,this::chooseLocation));Ui.divider(properties);
-        properties.addView(Ui.property(this,"Дата прочтения",ReadingDate.label(readOn),Ui.INK,this::chooseReadDate));
-        body.addView(properties);Ui.gap(body,20);body.addView(Ui.primary(this,continuous?"Сохранить и сканировать дальше":"Сохранить книгу",this::save));Ui.gap(body,8);
+        Ui.gap(body,18);propertyPanel=Ui.column(this);propertyPanel.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,14));populateProperties();
+        body.addView(propertyPanel);Ui.gap(body,8);
         if(duplicateCoverOffer)body.addView(Ui.textButton(this,continuous?"Продолжить без изменений":"Вернуться",()->{clearDraftCover();continueAfterDuplicate();}));
         else if(continuous)body.addView(Ui.textButton(this,"Пропустить книгу",()->skipFoundBook(false)));
+        Ui.comfortableButtons(body);Ui.comfortableButtons(footerActions);
     }
     private void coverButtons(){
         Button find=Ui.quietAction(this,"Найти в интернете","search",this::lookupMissingCover);find.setEnabled(!draftTitle.trim().isEmpty());body.addView(find);Ui.gap(body,10);
@@ -397,7 +428,12 @@ public final class AddBookActivity extends ComponentActivity {
         body.addView(Ui.quietAction(this,"Выбрать фото","image",()->{capture();pickCover.launch("image/*");}));
     }
     private void coverActions(){
-        capture();new android.app.AlertDialog.Builder(this).setTitle("Обложка").setItems(new String[]{"Обработать фото","Сканировать заново","Выбрать другое фото","Найти в интернете"},(d,index)->{if(index==0)formatCurrentCover();else if(index==1)startCoverScan();else if(index==2)pickCover.launch("image/*");else lookupMissingCover();}).setNegativeButton("Отмена",null).show();
+        capture();android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout panel=Ui.column(this);panel.setPadding(Ui.dp(this,20),Ui.dp(this,18),Ui.dp(this,20),Ui.dp(this,24));panel.setBackground(Ui.surface(this,Color.WHITE,Color.WHITE,22));panel.addView(Ui.heading(this,"Обложка"));Ui.gap(panel,12);
+        panel.addView(Ui.quietAction(this,"Сканировать обложку","document-scan",()->{dialog.dismiss();startCoverScan();}));Ui.gap(panel,8);
+        panel.addView(Ui.quietAction(this,"Загрузить обложку","image",()->{dialog.dismiss();pickCover.launch("image/*");}));Ui.gap(panel,8);
+        Button format=Ui.quietAction(this,"Обработать обложку","crop",()->{dialog.dismiss();formatCurrentCover();});String path=draftCoverPath!=null?draftCoverPath:editing?app.store.cover(isbn).getAbsolutePath():null;format.setEnabled(path!=null&&new java.io.File(path).isFile());panel.addView(format);Ui.gap(panel,8);
+        panel.addView(Ui.quietAction(this,"Найти в интернете","search",()->{dialog.dismiss();lookupMissingCover();}));Ui.gap(panel,8);Button cancel=Ui.outlinedAction(this,"Отмена",dialog::dismiss);panel.addView(cancel);
+        dialog.setContentView(panel);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));WindowManager.LayoutParams params=window.getAttributes();params.gravity=Gravity.BOTTOM;params.width=-1;params.height=-2;params.dimAmount=.32f;window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setAttributes(params);}
     }
     private void formatCurrentCover(){String path=draftCoverPath!=null?draftCoverPath:editing?app.store.cover(isbn).getAbsolutePath():null;if(path!=null&&new java.io.File(path).isFile())previewCover(Uri.fromFile(new java.io.File(path)),true);else toast("Сначала выберите фотографию");}
     private void pageDialog(){EditText input=Ui.input(this,"https://…");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -406,14 +442,14 @@ public final class AddBookActivity extends ComponentActivity {
         if(text==null)return;java.util.regex.Matcher m=java.util.regex.Pattern.compile("https://[^\\s]+").matcher(text);if(!m.find())return;String page=m.group();
         EditText code=Ui.input(this,"ISBN книги");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("ISBN для проверки страницы").setView(Ui.dialogField(this,code)).setNegativeButton("Отмена",null).setPositiveButton("Добавить",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{String normalized=Isbn.normalize(code.getText().toString());if(normalized==null){code.setError("Проверьте ISBN");return;}dialog.dismiss();isbn=normalized;knownIsbn=normalized;addedAt=System.currentTimeMillis();lookupEntry=true;continuous=false;lookup(page);}));dialog.show();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{String normalized=Isbn.normalize(code.getText().toString());if(normalized==null){code.setError("Проверьте ISBN");return;}dialog.dismiss();isbn=Book.newLocalId();knownIsbn=normalized;addedAt=System.currentTimeMillis();lookupEntry=true;continuous=false;lookup(page);}));dialog.show();
     }
     private void save() {
         save(false);
     }
 
     private void save(boolean exitAfterSave) {
-        if (busy) return;
+        if (busy || saveOperation.pending()) return;
         capture();
         if (draftTitle.trim().isEmpty()) {
             if (title != null) {
@@ -422,91 +458,60 @@ public final class AddBookActivity extends ComponentActivity {
             }
             return;
         }
-        // Capture the whole request on the UI thread. Background work must not read a changing form.
         Book book = new Book(isbn, knownIsbn, draftTitle, draftAuthor, addedAt, readingStatus, location, readOn);
-        String pendingCover = draftCoverPath;
         java.util.List<Long> groups = new java.util.ArrayList<>();
         for (String id : draftCollections) groups.add(Long.parseLong(id));
-        Long typeId = draftTypeId, seriesId = draftSeriesId;
-        String position = seriesPosition, number = issueNumber, date = issueDate;
-        boolean isNew = !editing;
-        boolean groupsChanged = !draftCollections.equals(originalCollections);
-        boolean typeChanged = !java.util.Objects.equals(typeId, originalTypeId);
-        boolean seriesChanged = !java.util.Objects.equals(seriesId, originalSeriesId)
-            || !position.equals(originalSeriesPosition) || !number.equals(originalIssueNumber)
-            || !date.equals(originalIssueDate);
-        boolean statusChanged = duplicateCoverOffer || readingStatus != originalReadingStatus;
+        boolean seriesChanged = !java.util.Objects.equals(draftSeriesId, originalSeriesId)
+            || !seriesPosition.equals(originalSeriesPosition) || !issueNumber.equals(originalIssueNumber)
+            || !issueDate.equals(originalIssueDate);
+        BookCardRequest pending = new BookCardRequest(book, draftCoverPath, groups, draftTypeId, draftSeriesId,
+            seriesPosition, issueNumber, issueDate, !editing, !draftCollections.equals(originalCollections),
+            !java.util.Objects.equals(draftTypeId, originalTypeId), seriesChanged,
+            duplicateCoverOffer || readingStatus != originalReadingStatus, exitAfterSave);
         busy = true;
         notice = "Сохраняем на вашу полку…";
+        ++request;
         editor();
-        int token = ++request;
-        app.io.execute(() -> {
-            try {
-                Book duplicate = isNew ? app.store.find(book.id) : null;
-                if (isNew && duplicate == null && !book.isbn.isEmpty()) duplicate = app.store.findByIsbn(book.isbn);
-                if (duplicate != null) {
-                    Book saved = duplicate;
-                    runOnUiThread(() -> {
-                        if (!active(token)) return;
-                        busy = false;
-                        clearDraftCover();
-                        confirming = false;
-                        confirmationFlow = false;
-                        lastIsbn = book.isbn;
-                        lastTitle = saved.title;
-                        lastDuplicate = true;
-                        if (continuous && !exitAfterSave) { isbn = null; startScan(); }
-                        else {
-                            setResult(RESULT_OK, new Intent().putExtra("savedIsbn", saved.id)
-                                .putExtra("savedTitle", saved.title).putExtra("alreadySaved", true));
-                            finish();
-                        }
-                    });
-                    return;
-                }
-                app.store.saveCard(book.id, pendingCover == null ? null : new java.io.File(pendingCover), () -> {
-                    if (isNew) {
-                        app.store.saveWithCollectionsTypeAndSeries(book, groups, typeId, seriesId, position, number, date);
-                    } else {
-                        app.store.saveEdited(book);
-                        if (groupsChanged) app.store.setBookCollections(book.id, groups);
-                        if (typeChanged) app.store.setBookType(book.id, typeId);
-                        if (seriesChanged) app.store.setBookSeries(book.id, seriesId, position, number, date);
-                        if (statusChanged) app.store.setStatus(book.id, book.status);
-                    }
-                });
-                runOnUiThread(() -> {
-                    if (!active(token)) return;
-                    busy = false;
-                    setResult(RESULT_OK, new Intent().putExtra("savedIsbn", book.id).putExtra("savedTitle", book.title));
-                    lastIsbn = book.isbn.isEmpty() ? book.id : book.isbn;
-                    lastTitle = book.title;
-                    lastDuplicate = !isNew;
-                    clearDraftCover();
-                    confirming = false;
-                    confirmationFlow = false;
-                    if (exitAfterSave) finish();
-                    else if (duplicateCoverOffer) continueAfterDuplicate();
-                    else if (!isNew) {
-                        rememberSavedCard();
-                        editMode = false;
-                        notice = "Изменения сохранены";
-                        editor();
-                    } else if (continuous) { isbn = null; startScan(); }
-                    else finish();
-                });
-            } catch (Exception failure) {
-                android.util.Log.e("AddBookActivity", "Could not save book card", failure);
-                runOnUiThread(() -> {
-                    if (!active(token)) return;
-                    busy = false;
-                    lookupEntry = false;
-                    notice = "Не удалось сохранить книгу. Изменения остались в карточке. Попробуйте ещё раз.";
-                    editor();
-                    toast(notice);
-                });
-            }
-        });
+        saveOperation.start(pending);
+    }
+
+    private void renderSave(BookCardOperation.State state) {
+        if (state.request == null || isDestroyed() || isFinishing()) return;
+        if (state.busy) {
+            if (!busy) { busy = true; editor(); }
+            return;
+        }
+        saveOperation.consume();
+        busy = false;
+        if (state.error != null) {
+            lookupEntry = false;
+            notice = "Не удалось сохранить книгу. Изменения остались в карточке. Попробуйте ещё раз.";
+            editor();
+            toast(notice);
+            return;
+        }
+        BookCardRequest saved = state.request;
+        Book book = state.saved;
+        clearDraftCover();
+        confirming = false;
+        confirmationFlow = false;
+        setResult(RESULT_OK, new Intent().putExtra("savedIsbn", book.id).putExtra("savedTitle", book.title)
+            .putExtra("alreadySaved", state.duplicate).putExtra("bookAdded",saved.isNew&&!state.duplicate));
+        lastIsbn = saved.book.isbn.isEmpty() ? book.id : saved.book.isbn;
+        lastTitle = book.title;
+        lastDuplicate = state.duplicate || !saved.isNew;
+        if (saved.exitAfterSave) finish();
+        else if (state.duplicate) {
+            if (continuous) { isbn = null; startScan(); }
+            else finish();
+        } else if (duplicateCoverOffer) continueAfterDuplicate();
+        else if (!saved.isNew) {
+            rememberSavedCard();
+            editMode = false;
+            notice = "Изменения сохранены";
+            editor();
+        } else if (continuous) { isbn = null; startScan(); }
+        else finish();
     }
 
     private void rememberSavedCard() {
@@ -521,12 +526,14 @@ public final class AddBookActivity extends ComponentActivity {
         originalReadingStatus = readingStatus;
         originalLocation = location;
         originalReadOn = readOn;
+        originalKnownIsbn = knownIsbn;
         originalTitle = draftTitle;
         originalAuthor = draftAuthor;
     }
 
     private boolean hasUnsavedChanges() {
         return !draftTitle.equals(originalTitle) || !draftAuthor.equals(originalAuthor)
+            || !knownIsbn.equals(originalKnownIsbn)
             || !readOn.equals(originalReadOn) || location != originalLocation
             || readingStatus != originalReadingStatus
             || !java.util.Objects.equals(draftTypeId, originalTypeId)
@@ -538,21 +545,48 @@ public final class AddBookActivity extends ComponentActivity {
 
     private void showExitDialog() {
         LinearLayout actions = Ui.column(this);
-        actions.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 16));
+        actions.setPadding(Ui.dp(this, 24), Ui.dp(this, 20), Ui.dp(this, 24), Ui.dp(this, 20));
+        TextView heading = Ui.heading(this, "Сохранить изменения?");
+        heading.setGravity(Gravity.CENTER);
+        actions.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        Ui.gap(actions, 18);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(actions);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-            .setTitle("Сохранить изменения?").setView(scroll).create();
-        actions.addView(Ui.primary(this, "Сохранить и выйти", () -> { dialog.dismiss(); save(true); }), new LinearLayout.LayoutParams(-1, -2));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setView(scroll).create();
+        boolean returnToCard = editing && editMode && !duplicateCoverOffer;
+        boolean returnToMethods = !editing;
+        Button saveButton = Ui.primary(this, returnToCard ? "Сохранить" : "Сохранить и выйти", () -> {
+            dialog.dismiss();
+            save(!returnToCard);
+        });
+        saveButton.setGravity(Gravity.CENTER);
+        actions.addView(saveButton, new LinearLayout.LayoutParams(-1, -2));
         Ui.gap(actions, 8);
-        actions.addView(Ui.quietAction(this, "Выйти без сохранения", () -> { dialog.dismiss(); clearDraftCover(); finish(); }), new LinearLayout.LayoutParams(-1, -2));
+        Button discardButton = Ui.quietAction(this, returnToCard || returnToMethods ? "Не сохранять" : "Выйти без сохранения", () -> {
+            dialog.dismiss();
+            if (returnToCard) cancelEdit();
+            else if (returnToMethods) returnToSelection();
+            else { clearDraftCover(); finish(); }
+        });
+        discardButton.setGravity(Gravity.CENTER);
+        actions.addView(discardButton, new LinearLayout.LayoutParams(-1, -2));
         Ui.gap(actions, 8);
-        actions.addView(Ui.textButton(this, "Продолжить редактирование", dialog::dismiss), new LinearLayout.LayoutParams(-1, -2));
+        Button continueButton = Ui.quietAction(this, "Продолжить редактирование", dialog::dismiss);
+        continueButton.setGravity(Gravity.CENTER);
+        actions.addView(continueButton, new LinearLayout.LayoutParams(-1, -2));
         dialog.show();
     }
 
     private void leave() {
-        if (manualEntry) { hideManualKeyboard(); finish(); return; }
+        if(coverSearch){coverSearch=false;++request;if(networkTask!=null){networkTask.cancel(true);networkTask=null;}busy=false;notice="";editor();ScrollView restored=contentScroll;restored.post(()->restored.scrollTo(0,coverSearchScroll));return;}
+        if (manualEntry) { hideManualKeyboard(); returnToSelection(); return; }
+        if (!editing && isbn != null && !saveOperation.pending()) {
+            capture();
+            if(busy){cancelAddOperation();editor();}
+            if(hasUnsavedChanges())showExitDialog();
+            else returnToSelection();
+            return;
+        }
         if (!busy && confirming) { clearDraftCover(); ++request; finish(); return; }
         if (busy) {
             new android.app.AlertDialog.Builder(this)
@@ -562,7 +596,12 @@ public final class AddBookActivity extends ComponentActivity {
             return;
         }
         capture();
-        if (editing && (editMode || duplicateCoverOffer)) {
+        if (editing && editMode && !duplicateCoverOffer) {
+            if (hasUnsavedChanges()) showExitDialog();
+            else cancelEdit();
+            return;
+        }
+        if (editing && duplicateCoverOffer) {
             if (hasUnsavedChanges()) showExitDialog();
             else finish();
             return;
@@ -570,48 +609,87 @@ public final class AddBookActivity extends ComponentActivity {
         if (isbn != null && !draftTitle.isEmpty() && !editing) showExitDialog();
         else finish();
     }
-    private void updateTypeRow(Ui.PropertyRow row){Long selected=draftTypeId;if(selected==null){row.setValue("Без типа");row.setIcon("tag",Ui.MUTED);return;}app.io.execute(()->{BookType type=app.store.bookType(selected);runOnUiThread(()->{if(!isDestroyed()&&row.isAttachedToWindow()){row.setValue(type==null?"Без типа":type.name);row.setIcon(type==null?"tag":type.icon,type==null?Ui.MUTED:type.color);}});});}
-    private void chooseType(){capture();BookTypeUi.choose(this,draftTypeId,id->{draftTypeId=id;editor();},()->{reopenTypePicker=true;typeEditor.launch(new Intent(this,BookTypeEditorActivity.class));});}
+    private void populateProperties(){
+        if(propertyPanel==null)return;
+        propertyPanel.removeAllViews();
+        propertyPanel.addView(Ui.property(this,"Статус",readingStatus.label,Ui.INK,this::chooseStatus));Ui.divider(propertyPanel);
+        Ui.PropertyRow collectionRow=Ui.property(this,"Коллекция",draftCollections.isEmpty()?"Без коллекции":"Загрузка…",Ui.INK,()->{
+            capture();CollectionUi.forDraft(this,new java.util.LinkedHashSet<>(draftCollections),values->{draftCollections.clear();draftCollections.addAll(values);},this::refreshProperties);
+        });propertyPanel.addView(collectionRow);Ui.divider(propertyPanel);
+        java.util.Set<String> selectedCollections=new java.util.LinkedHashSet<>(draftCollections);
+        app.io.execute(()->{java.util.List<String> labels=new java.util.ArrayList<>();for(BookCollection group:app.store.collections())if(selectedCollections.contains(Long.toString(group.id)))labels.add(group.name);runOnUiThread(()->{if(!isDestroyed()&&collectionRow.isAttachedToWindow())collectionRow.setValue(labels.isEmpty()?"Без коллекции":String.join(", ",labels));});});
+        Ui.PropertyRow typeRow=Ui.property(this,"Тип книги","Без типа",Ui.INK,this::chooseType);propertyPanel.addView(typeRow);updateTypeRow(typeRow);Ui.divider(propertyPanel);
+        addSeriesProperties(propertyPanel);
+        propertyPanel.addView(Ui.property(this,"Местонахождение",location.label,Ui.INK,this::chooseLocation));
+        if(readingStatus==ReadingStatus.READ||!readOn.isEmpty()){Ui.divider(propertyPanel);propertyPanel.addView(Ui.property(this,"Дата прочтения",ReadingDate.label(readOn),Ui.INK,this::chooseReadDate));}
+        if(editing){Ui.divider(propertyPanel);propertyPanel.addView(Ui.property(this,"ISBN",knownIsbn.isEmpty()?"Не указан":knownIsbn,Ui.INK,this::editIsbn));}
+    }
+    private void refreshProperties(){
+        if(propertyPanel!=null&&propertyPanel.isAttachedToWindow())populateProperties();
+        else editor();
+    }
+    private void updateTypeRow(Ui.PropertyRow row){Long selected=draftTypeId;if(selected==null){row.setValue("Без типа");row.setIcon("tag",Ui.GREEN);return;}app.io.execute(()->{BookType type=app.store.bookType(selected);runOnUiThread(()->{if(!isDestroyed()&&row.isAttachedToWindow()){row.setValue(type==null?"Без типа":type.name);row.setIcon(type==null?"tag":type.icon,type==null?Ui.MUTED:type.color);}});});}
+    private void chooseType(){capture();BookTypeUi.choose(this,draftTypeId,id->{draftTypeId=id;refreshProperties();},()->{reopenTypePicker=true;typeEditor.launch(new Intent(this,BookTypeEditorActivity.class));});}
     private void addSeriesProperties(LinearLayout properties){
-        String label=draftSeriesId==null?"Серия или журнал":draftSeriesKind==BookSeries.PERIODICAL?"Журнал":"Серия";Ui.PropertyRow row=Ui.property(this,label,draftSeriesId==null?"Не выбрано":"Загрузка…",Ui.INK,this::chooseSeries);row.setIcon(draftSeriesKind==BookSeries.PERIODICAL?"document":"library",draftSeriesId==null?Ui.MUTED:Ui.GREEN);properties.addView(row);Ui.divider(properties);
+        String label=draftSeriesKind==BookSeries.PERIODICAL?"Журнал":"Серия";Ui.PropertyRow row=Ui.property(this,label,draftSeriesId==null?"Вне серии":"Загрузка…",Ui.INK,this::chooseSeries);row.setIcon(draftSeriesKind==BookSeries.PERIODICAL?"document":"library",Ui.GREEN);properties.addView(row);Ui.divider(properties);
         if(draftSeriesId!=null){Long selected=draftSeriesId;app.io.execute(()->{BookSeries series=app.store.bookSeries(selected);runOnUiThread(()->{if(!isDestroyed()&&row.isAttachedToWindow()){row.setValue(series==null?"Без серии":series.name);if(series!=null)row.setIcon(series.icon(),Ui.GREEN);}});});
-            if(draftSeriesKind==BookSeries.PERIODICAL){properties.addView(Ui.property(this,"Номер выпуска",issueNumber.isEmpty()?"Не указан":issueNumber,Ui.INK,()->editTextValue("Номер выпуска","",issueNumber,value->{issueNumber=value;editor();})));Ui.divider(properties);properties.addView(Ui.property(this,"Дата выпуска",issueDate.isEmpty()?"Не указана":ReadingDate.label(issueDate),Ui.INK,this::chooseIssueDate));Ui.divider(properties);}
-            else{properties.addView(Ui.property(this,"Номер в серии",seriesPosition.isEmpty()?"Не указан":seriesPosition,Ui.INK,()->editTextValue("Номер в серии","",seriesPosition,value->{seriesPosition=value;editor();})));Ui.divider(properties);}
+            if(draftSeriesKind==BookSeries.PERIODICAL){properties.addView(Ui.property(this,"Номер выпуска",issueNumber.isEmpty()?"Не указан":issueNumber,Ui.INK,()->editTextValue("Номер выпуска","",issueNumber,value->{issueNumber=value;refreshProperties();})));Ui.divider(properties);}
+            else{properties.addView(Ui.property(this,"Номер книги",seriesPosition.isEmpty()?"Не указан":seriesPosition,Ui.INK,()->editTextValue("Номер книги","",seriesPosition,value->{seriesPosition=value;refreshProperties();})));Ui.divider(properties);}
         }
     }
-    private void chooseSeries(){capture();BookSeriesUi.choose(this,draftSeriesId,series->{draftSeriesId=series==null?null:series.id;draftSeriesKind=series==null?-1:series.kind;if(series==null){seriesPosition="";issueNumber="";issueDate="";}else if(series.kind==BookSeries.BOOKS){issueNumber="";issueDate="";}else seriesPosition="";editor();},()->seriesEditor.launch(new Intent(this,SeriesEditorActivity.class).putExtra("kind",draftSeriesKind==BookSeries.PERIODICAL?BookSeries.PERIODICAL:BookSeries.BOOKS)));}
+    private void chooseSeries(){capture();BookSeriesUi.choose(this,draftSeriesId,series->{draftSeriesId=series==null?null:series.id;draftSeriesKind=series==null?-1:series.kind;if(series==null){seriesPosition="";issueNumber="";issueDate="";}else if(series.kind==BookSeries.BOOKS){issueNumber="";issueDate="";}else seriesPosition="";refreshProperties();},()->seriesEditor.launch(new Intent(this,SeriesEditorActivity.class).putExtra("kind",draftSeriesKind==BookSeries.PERIODICAL?BookSeries.PERIODICAL:BookSeries.BOOKS)));}
     private interface TextChanged {void apply(String value);}
     private void editTextValue(String heading,String hint,String current,TextChanged changed){capture();android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout panel=Ui.column(this);panel.setPadding(Ui.dp(this,20),Ui.dp(this,18),Ui.dp(this,20),Ui.dp(this,24));panel.setBackground(Ui.surface(this,Color.WHITE,Color.WHITE,22));panel.addView(Ui.heading(this,heading));Ui.gap(panel,12);EditText input=Ui.input(this,hint);input.setSingleLine(true);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});input.setText(current);input.setSelection(input.length());panel.addView(input);Ui.gap(panel,14);Button save=Ui.primary(this,"Готово",()->{changed.apply(input.getText().toString().trim());dialog.dismiss();});panel.addView(save);Ui.gap(panel,8);panel.addView(Ui.quietAction(this,"Отмена",dialog::dismiss));dialog.setContentView(panel);dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));android.view.WindowManager.LayoutParams params=window.getAttributes();params.gravity=Gravity.BOTTOM;params.width=-1;params.height=-2;params.dimAmount=.32f;window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setAttributes(params);}input.requestFocus();}
-    private void chooseIssueDate(){capture();java.util.Calendar now=java.util.Calendar.getInstance();int year=now.get(java.util.Calendar.YEAR),month=now.get(java.util.Calendar.MONTH);if(issueDate.length()>=7){year=Integer.parseInt(issueDate.substring(0,4));month=Integer.parseInt(issueDate.substring(5,7))-1;}final int startYear=year,startMonth=month;LinearLayout frame=new LinearLayout(this);frame.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),0);NumberPicker months=new NumberPicker(this);months.setMinValue(1);months.setMaxValue(12);months.setDisplayedValues(new String[]{"Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"});months.setValue(startMonth+1);NumberPicker years=new NumberPicker(this);years.setMinValue(1900);years.setMaxValue(now.get(java.util.Calendar.YEAR)+1);years.setValue(startYear);frame.addView(months,new LinearLayout.LayoutParams(0,-2,1));frame.addView(years,new LinearLayout.LayoutParams(0,-2,1));new android.app.AlertDialog.Builder(this).setTitle("Дата выпуска").setView(frame).setNeutralButton("Убрать",(d,w)->{issueDate="";editor();}).setNegativeButton("Отмена",null).setPositiveButton("Готово",(d,w)->{issueDate=String.format(java.util.Locale.ROOT,"%04d-%02d",years.getValue(),months.getValue());editor();}).show();}
+    private void editIsbn(){
+        capture();android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout panel=Ui.column(this);panel.setPadding(Ui.dp(this,20),Ui.dp(this,18),Ui.dp(this,20),Ui.dp(this,24));panel.setBackground(Ui.surface(this,Color.WHITE,Color.WHITE,22));panel.addView(Ui.heading(this,"ISBN"));Ui.gap(panel,12);
+        EditText input=Ui.input(this,"ISBN");input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});input.setText(pendingIsbnInput==null?knownIsbn:pendingIsbnInput);pendingIsbnInput=null;input.setSelection(input.length());panel.addView(input);Ui.gap(panel,14);
+        panel.addView(Ui.quietAction(this,"Сканировать ISBN","scan",()->{pendingIsbnInput=input.getText().toString();isbnScanMode=2;dialog.dismiss();isbnOnlyScan.launch(new Intent(this,ScanActivity.class));}));Ui.gap(panel,14);
+        LinearLayout actions=new LinearLayout(this);Button cancel=Ui.quietAction(this,"Отмена",dialog::dismiss);cancel.setGravity(Gravity.CENTER);Button[] save={null};save[0]=Ui.primary(this,"Сохранить",()->{
+            String raw=input.getText().toString().trim();if(raw.isEmpty()){knownIsbn="";dialog.dismiss();refreshProperties();return;}String normalized=Isbn.normalize(raw);if(normalized==null){input.setError("Проверьте ISBN");return;}
+            input.setEnabled(false);save[0].setEnabled(false);cancel.setEnabled(false);String cardId=isbn;app.io.execute(()->{try{Book duplicate=app.store.findByIsbn(normalized);runOnUiThread(()->{if(isDestroyed())return;if(duplicate!=null&&!duplicate.id.equals(cardId)){input.setEnabled(true);save[0].setEnabled(true);cancel.setEnabled(true);input.setError("Этот ISBN уже у другой книги");return;}knownIsbn=normalized;dialog.dismiss();refreshProperties();});}catch(Exception e){runOnUiThread(()->{if(isDestroyed())return;input.setEnabled(true);save[0].setEnabled(true);cancel.setEnabled(true);input.setError("Не удалось проверить ISBN");});}});
+        });save[0].setGravity(Gravity.CENTER);actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams saveLayout=new LinearLayout.LayoutParams(0,-2,1);saveLayout.setMarginStart(Ui.dp(this,8));actions.addView(save[0],saveLayout);panel.addView(actions);
+        dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.gravity=Gravity.BOTTOM;params.width=-1;params.height=-2;params.dimAmount=.32f;window.setAttributes(params);window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}input.requestFocus();
+    }
+    private void chooseIssueDate(){capture();java.util.Calendar now=java.util.Calendar.getInstance();int year=now.get(java.util.Calendar.YEAR),month=now.get(java.util.Calendar.MONTH);if(issueDate.length()>=7){year=Integer.parseInt(issueDate.substring(0,4));month=Integer.parseInt(issueDate.substring(5,7))-1;}final int startYear=year,startMonth=month;LinearLayout frame=new LinearLayout(this);frame.setPadding(Ui.dp(this,24),Ui.dp(this,8),Ui.dp(this,24),0);NumberPicker months=new NumberPicker(this);months.setMinValue(1);months.setMaxValue(12);months.setDisplayedValues(new String[]{"Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"});months.setValue(startMonth+1);NumberPicker years=new NumberPicker(this);years.setMinValue(1900);years.setMaxValue(now.get(java.util.Calendar.YEAR)+1);years.setValue(startYear);frame.addView(months,new LinearLayout.LayoutParams(0,-2,1));frame.addView(years,new LinearLayout.LayoutParams(0,-2,1));new android.app.AlertDialog.Builder(this).setTitle("Дата выпуска").setView(frame).setNeutralButton("Убрать",(d,w)->{issueDate="";refreshProperties();}).setNegativeButton("Отмена",null).setPositiveButton("Готово",(d,w)->{issueDate=String.format(java.util.Locale.ROOT,"%04d-%02d",years.getValue(),months.getValue());refreshProperties();}).show();}
     private String issueLabel(){String number=issueNumber.isEmpty()?"":issueNumber.startsWith("№")?issueNumber:"№ "+issueNumber;String date=issueDate.isEmpty()?"":ReadingDate.label(issueDate);return number.isEmpty()?date:date.isEmpty()?number:number+" · "+date;}
     private void chooseReadDate(){
         capture();java.util.Calendar c=java.util.Calendar.getInstance();
         if(!readOn.isEmpty())c.set(Integer.parseInt(readOn.substring(0,4)),readOn.length()>=7?Integer.parseInt(readOn.substring(5,7))-1:0,readOn.length()==10?Integer.parseInt(readOn.substring(8)):1);
         android.app.DatePickerDialog dialog=new android.app.DatePickerDialog(this,R.style.LibraryDialog,(picker,y,m,d)->{
-            readOn=String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",y,m+1,d);readingStatus=ReadingSelection.statusAfterDateChange(readOn,readingStatus);editor();
+            readOn=String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",y,m+1,d);readingStatus=ReadingSelection.statusAfterDateChange(readOn,readingStatus);refreshProperties();
         },c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH));
-        dialog.setTitle("Дата прочтения");dialog.getDatePicker().setMaxDate(System.currentTimeMillis());
-        dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,"Убрать дату",(d,w)->{readOn="";editor();});dialog.show();dialog.getButton(-2).setText("Отмена");
+        dialog.getDatePicker().setMaxDate(System.currentTimeMillis());
+        dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,"Убрать дату",(d,w)->{readOn="";refreshProperties();});dialog.show();dialog.getButton(-2).setText("Отмена");
     }
     private void chooseLocation(){
         capture();BookLocation[] choices={BookLocation.HOME,BookLocation.PARENTS};String[] labels={"У меня","У родителей"};int selected=location==BookLocation.PARENTS?1:0;
-        new android.app.AlertDialog.Builder(this).setTitle("Где находится книга?").setSingleChoiceItems(Ui.choices(this,labels,selected),selected,(dialog,index)->{
-            dialog.dismiss();location=choices[index];editor();
-        }).setNegativeButton("Отмена",null).show();
+        chooseOption("Местонахождение",labels,selected,index->{location=choices[index];refreshProperties();});
     }
     private void chooseStatus(){
         capture();
         ReadingStatus[] choices=ReadingStatus.values();String[] labels=new String[choices.length];
         for(int i=0;i<choices.length;i++)labels[i]=choices[i].label;
-        new android.app.AlertDialog.Builder(this).setTitle("Статус чтения").setSingleChoiceItems(Ui.choices(this,labels,readingStatus.ordinal()),readingStatus.ordinal(),(dialog,index)->{
-            dialog.dismiss();if(busy)return;ReadingStatus chosen=choices[index];if(chosen==readingStatus)return;
+        chooseOption("Статус чтения",labels,readingStatus.ordinal(),index->{
+            if(busy)return;ReadingStatus chosen=choices[index];if(chosen==readingStatus)return;
             java.util.Calendar now=java.util.Calendar.getInstance();String today=String.format(java.util.Locale.ROOT,"%04d-%02d-%02d",now.get(java.util.Calendar.YEAR),now.get(java.util.Calendar.MONTH)+1,now.get(java.util.Calendar.DAY_OF_MONTH));
             String nextReadOn=ReadingSelection.dateAfterStatusChange(readingStatus,chosen,readOn,today);
-            if(!editing||duplicateCoverOffer||editMode){readingStatus=chosen;readOn=nextReadOn;editor();return;}
+            if(!editing||duplicateCoverOffer||editMode){readingStatus=chosen;readOn=nextReadOn;refreshProperties();return;}
             busy=true;notice="Сохраняем статус…";editor();String code=isbn;int token=++request;
             app.io.execute(()->{try{app.store.setReading(code,chosen,nextReadOn);runOnUiThread(()->{if(active(token)){readingStatus=chosen;readOn=nextReadOn;busy=false;setResult(RESULT_OK);editor();}});}
             catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;editor();toast("Не удалось сохранить статус");}});}});
-        }).setNegativeButton("Отмена",null).show();
+        });
+    }
+    private interface OptionChosen{void apply(int index);}
+    private void chooseOption(String heading,String[] labels,int selected,OptionChosen chosen){
+        android.app.Dialog dialog=new android.app.Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel=Ui.column(this);panel.setPadding(Ui.dp(this,20),Ui.dp(this,16),Ui.dp(this,20),Ui.dp(this,24));panel.setBackground(Ui.surface(this,Color.WHITE,Color.WHITE,22));
+        panel.addView(Ui.heading(this,heading));Ui.gap(panel,12);final int[] pending={selected};
+        ListView list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(Ui.LINE));list.setDividerHeight(Ui.dp(this,1));
+        BaseAdapter adapter=new BaseAdapter(){public int getCount(){return labels.length;}public Object getItem(int p){return labels[p];}public long getItemId(int p){return p;}public View getView(int p,View reuse,ViewGroup parent){CheckedTextView row=Ui.choice(AddBookActivity.this,labels[p],p==pending[0]);row.setTextSize(17);row.setMinimumHeight(Ui.dp(AddBookActivity.this,60));return row;}};
+        list.setAdapter(adapter);list.setOnItemClickListener((parent,view,index,id)->{pending[0]=index;adapter.notifyDataSetChanged();});
+        panel.addView(list,new LinearLayout.LayoutParams(-1,Math.min(Ui.dp(this,labels.length*61),getResources().getDisplayMetrics().heightPixels/2)));
+        Ui.gap(panel,14);LinearLayout actions=new LinearLayout(this);Button cancel=Ui.quietAction(this,"Отмена",dialog::dismiss);cancel.setGravity(Gravity.CENTER);Button save=Ui.primary(this,"Сохранить",()->{dialog.dismiss();chosen.apply(pending[0]);});save.setGravity(Gravity.CENTER);actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams saveLayout=new LinearLayout.LayoutParams(0,-2,1);saveLayout.setMarginStart(Ui.dp(this,8));actions.addView(save,saveLayout);panel.addView(actions);
+        dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams params=window.getAttributes();params.gravity=Gravity.BOTTOM;params.width=-1;params.height=-2;params.dimAmount=.32f;window.setAttributes(params);}
     }
     private void confirmDelete(){
         new android.app.AlertDialog.Builder(this).setTitle("Удалить книгу?")
@@ -623,7 +701,7 @@ public final class AddBookActivity extends ComponentActivity {
                 catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;editor();toast("Не удалось удалить книгу. Попробуйте ещё раз.");}});}});
             }).show();
     }
-    private void cancelEdit(){clearDraftCover();if(duplicateCoverOffer){finish();return;}draftCollections.clear();draftCollections.addAll(originalCollections);draftTypeId=originalTypeId;draftSeriesId=originalSeriesId;draftSeriesKind=originalSeriesKind;seriesPosition=originalSeriesPosition;issueNumber=originalIssueNumber;issueDate=originalIssueDate;readingStatus=originalReadingStatus;location=originalLocation;readOn=originalReadOn;draftTitle=originalTitle;draftAuthor=originalAuthor;editMode=false;editor();}
+    private void cancelEdit(){clearDraftCover();if(duplicateCoverOffer){finish();return;}draftCollections.clear();draftCollections.addAll(originalCollections);draftTypeId=originalTypeId;draftSeriesId=originalSeriesId;draftSeriesKind=originalSeriesKind;seriesPosition=originalSeriesPosition;issueNumber=originalIssueNumber;issueDate=originalIssueDate;readingStatus=originalReadingStatus;location=originalLocation;readOn=originalReadOn;knownIsbn=originalKnownIsbn;draftTitle=originalTitle;draftAuthor=originalAuthor;editMode=false;editor();}
     private void startCoverScan(){
         if(isbn==null||busy)return;
         capture();scanCoverBook=isbn;pendingScanUri=null;
@@ -666,7 +744,18 @@ public final class AddBookActivity extends ComponentActivity {
             catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;notice="Не удалось подготовить обложку.";editor();}});}});
     }
     private void importCover(Uri uri){previewCover(uri,true);}
-    @Override protected void onDestroy(){if(isFinishing())clearDraftCover();super.onDestroy();}
+    private void runNetwork(Runnable work){
+        if(networkTask!=null)networkTask.cancel(true);
+        int token=request;
+        networkTask=app.network.submit(()->{
+            try{work.run();}
+            catch(Exception e){
+                android.util.Log.e("AddBookActivity","Lookup failed",e);
+                runOnUiThread(()->{if(active(token)){coverSearch=false;busy=false;notice="Не удалось выполнить поиск. Повторите попытку или заполните карточку вручную.";editor();}});
+            }
+        });
+    }
+    @Override protected void onDestroy(){if(networkTask!=null)networkTask.cancel(true);if(isFinishing())clearDraftCover();super.onDestroy();}
     private boolean active(int token){return !isDestroyed()&&!isFinishing()&&token==request;}
     private void toast(String text){if(!isDestroyed())Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
 }

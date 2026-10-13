@@ -5,6 +5,11 @@ import org.json.*;import org.jsoup.Jsoup;
 import java.nio.file.*;import java.util.*;
 
 public class AuthorNamesTest {
+ @Test public void undefinedAuthorsBecomeEmptyWithoutChangingActualNames(){
+  assertEquals("",AuthorNames.clean(" Не определено "));
+  assertEquals("",AuthorNames.clean("Автор: НЕ ОПРЕДЕЛЁНО"));
+  assertEquals("Анна Неопределённая",AuthorNames.clean("Анна Неопределённая"));
+ }
  @Test public void readsAllAuthorsDeduplicatesAndKeepsNamePunctuation()throws Exception{
   assertEquals("Doe, Jane, John Smith",AuthorNames.json(new JSONArray("[\" Doe, Jane \",{\"name\":\"John Smith\"},{\"name\":\"John  Smith\"},{\"name\":\"Editor\",\"roleName\":\"editor\"}]")));
   assertEquals("Первый, Второй",AuthorNames.elements(Jsoup.parse("<meta property='books:author' content='Первый'><meta property='books:author' content='Второй'><meta property='books:author' content='Первый'>"),"meta[property=books:author]"));

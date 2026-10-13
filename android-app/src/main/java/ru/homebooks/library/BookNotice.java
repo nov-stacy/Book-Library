@@ -1,8 +1,6 @@
 package ru.homebooks.library;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.TextUtils;
@@ -56,8 +54,7 @@ final class BookNotice extends LinearLayout {
                 Book book=app.store.find(isbn);
                 if(book==null)book=app.store.findByIsbn(isbn);
                 String coverId=book==null?isbn:book.id;
-                Bitmap bitmap = BitmapFactory.decodeFile(app.store.cover(coverId).getAbsolutePath());
-                if (bitmap != null) post(() -> cover.setImageBitmap(bitmap));
+                post(() -> app.uiCache.bindCover(cover,coverId,app.store.cover(coverId),Ui.dp(context,120)));
             });
         }
     }

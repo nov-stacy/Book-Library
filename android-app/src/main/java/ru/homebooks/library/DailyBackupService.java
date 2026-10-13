@@ -9,7 +9,7 @@ public final class DailyBackupService extends JobService {
     @Override public boolean onStartJob(JobParameters parameters){
         AtomicBoolean token=new AtomicBoolean();stopped=token;
         LibraryApp app=(LibraryApp)getApplication();
-        app.io.execute(()->{boolean success=DailyBackup.writeIfDue(app,token::get);new Handler(Looper.getMainLooper()).post(()->{if(!token.get())jobFinished(parameters,!success);});});
+        app.files.execute(()->{boolean success=DailyBackup.writeIfDue(app,token::get);new Handler(Looper.getMainLooper()).post(()->{if(!token.get())jobFinished(parameters,!success);});});
         return true;
     }
     @Override public boolean onStopJob(JobParameters parameters){if(stopped!=null)stopped.set(true);return true;}

@@ -21,6 +21,25 @@ public class BookConfirmationTest {
     private final List<String> ids=new ArrayList<>();
     private final List<Activity> activities=new ArrayList<>();
     private void init(){app=(LibraryApp)instrumentation.getTargetContext().getApplicationContext();assertEquals("ru.homebooks.library.testbed",app.getPackageName());}
+    @Test public void scanningOriginalIsbnAfterEditDoesNotOpenTheWrongBook()throws Exception{
+        init();String oldIsbn=randomIsbn(),actualIsbn=randomIsbn();ids.add(oldIsbn);
+        Field transport=BookLookup.class.getDeclaredField("productionTransport");transport.setAccessible(true);Object original=transport.get(null);
+        try{
+            transport.set(null,(BookLookup.Transport)(url,limit)->{throw new IOException("offline fixture");});
+            app.io.submit(()->app.store.save(new Book(oldIsbn,actualIsbn,"Исправленное издание","Автор",1,ReadingStatus.NONE,BookLocation.HOME,""))).get();
+            AddBookActivity activity=(AddBookActivity)instrumentation.startActivitySync(new Intent(app,AddBookActivity.class).putExtra("isbn",oldIsbn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));activities.add(activity);settle();
+            assertEquals(oldIsbn,get(activity,"isbn"));assertEquals(actualIsbn,get(activity,"knownIsbn"));
+            instrumentation.runOnMainSync(()->{set(activity,"lookupEntry",true);invoke(activity,"openIsbn",new Class[]{String.class},oldIsbn);});settle();
+            java.util.concurrent.Future<?> task=(java.util.concurrent.Future<?>)get(activity,"networkTask");assertNotNull(task);task.get(15,java.util.concurrent.TimeUnit.SECONDS);settle();
+            assertNotEquals(oldIsbn,get(activity,"isbn"));assertEquals(oldIsbn,get(activity,"knownIsbn"));assertFalse((Boolean)get(activity,"editing"));
+            assertEquals(actualIsbn,app.store.find(oldIsbn).isbn);
+        }finally{transport.set(null,original);cleanup();}
+    }
+    private static String randomIsbn(){
+        String prefix="978"+String.format(java.util.Locale.ROOT,"%09d",new java.util.Random().nextInt(1000000000));int sum=0;
+        for(int i=0;i<12;i++)sum+=(prefix.charAt(i)-'0')*(i%2==0?1:3);
+        return prefix+(10-sum%10)%10;
+    }
     @Test public void isbnResultIsEditableAndSavesOnlyOnce()throws Exception{
         init();try{
             AddBookActivity a=found();String id=(String)get(a,"isbn");assertNull(app.store.find(id));
@@ -75,7 +94,7 @@ public class BookConfirmationTest {
             assertTrue(clicked);settle();assertNull(app.store.find(id));assertNull(get(a,"draftCoverPath"));assertEquals("Найденная книга",((EditText)get(a,"title")).getText().toString());
         }finally{field.set(null,original);cleanup();}
     }
-    @Test public void closeSavesEntireEditedCardAndExits() throws Exception {
+    @Test public void closeSavesEntireEditedCardAndReturnsToCard() throws Exception {
         init();
         long group = app.store.createCollection("Exit save " + System.nanoTime());
         long series = app.store.createBookSeries("Exit series " + System.nanoTime(), BookSeries.BOOKS, 3);
@@ -100,8 +119,9 @@ public class BookConfirmationTest {
             String draft = (String) get(a, "draftCoverPath");
             closeEditor(a);
             snapshot("save-and-exit");
-            clickDialog("Сохранить и выйти");
-            assertTrue(a.isFinishing());
+            clickDialog("Сохранить");
+            assertFalse(a.isFinishing());
+            assertFalse((Boolean) get(a, "editMode"));
             Book saved = app.store.find(id);
             assertEquals("После редактирования", saved.title);
             assertEquals("Другой автор", saved.author);
@@ -122,7 +142,7 @@ public class BookConfirmationTest {
         }
     }
 
-    @Test public void closeWithoutSavingKeepsOriginalBookAndCover() throws Exception {
+    @Test public void closeWithoutSavingKeepsOriginalBookAndReturnsToCard() throws Exception {
         init();
         try {
             AddBookActivity a = existingEditor();
@@ -134,8 +154,9 @@ public class BookConfirmationTest {
             settle();
             String draft = (String) get(a, "draftCoverPath");
             closeEditor(a);
-            clickDialog("Выйти без сохранения");
-            assertTrue(a.isFinishing());
+            clickDialog("Не сохранять");
+            assertFalse(a.isFinishing());
+            assertFalse((Boolean) get(a, "editMode"));
             assertEquals("Исходное название", app.store.find(id).title);
             assertArrayEquals(jpeg(Color.RED), read(app.store.cover(id)));
             assertFalse(new File(draft).exists());
@@ -170,7 +191,7 @@ public class BookConfirmationTest {
             String id = (String) get(a, "isbn");
             instrumentation.runOnMainSync(() -> ((EditText) get(a, "title")).setText("   "));
             closeEditor(a);
-            clickDialog("Сохранить и выйти");
+            clickDialog("Сохранить");
             assertFalse(a.isFinishing());
             assertNotNull(((EditText) get(a, "title")).getError());
             assertEquals("Исходное название", app.store.find(id).title);
@@ -190,7 +211,7 @@ public class BookConfirmationTest {
             settle();
             String draft = (String) get(a, "draftCoverPath");
             closeEditor(a);
-            clickDialog("Сохранить и выйти");
+            clickDialog("Сохранить");
             assertFalse(a.isFinishing());
             assertFalse((Boolean) get(a, "busy"));
             assertEquals("Черновик после ошибки", ((EditText) get(a, "title")).getText().toString());
@@ -206,12 +227,13 @@ public class BookConfirmationTest {
         } finally { cleanup(); }
     }
 
-    @Test public void closeUnchangedEditorExitsImmediately() throws Exception {
+    @Test public void closeUnchangedEditorReturnsToCardImmediately() throws Exception {
         init();
         try {
             AddBookActivity a = existingEditor();
             closeEditor(a);
-            assertTrue(a.isFinishing());
+            assertFalse(a.isFinishing());
+            assertFalse((Boolean) get(a, "editMode"));
         } finally { cleanup(); }
     }
 

@@ -12,6 +12,20 @@ import static org.junit.Assert.*;
 public class LibraryBackupTest {
     @Rule public TemporaryFolder temp=new TemporaryFolder();
     private final String isbn="9780306406157";
+    @Test public void changedOrClearedIsbnRoundTripsWithOriginalNumericId()throws Exception{
+        for(String actualIsbn:Arrays.asList("9780804429573","")){
+            Book book=new Book(isbn,actualIsbn,"Исправленная книга","Автор",42,ReadingStatus.READ,BookLocation.PARENTS,"2026-06-05");
+            File cover=temp.newFile();byte[] image={1,2,3};try(OutputStream file=new FileOutputStream(cover)){file.write(image);}
+            ByteArrayOutputStream out=new ByteArrayOutputStream();LibraryBackup.write(out,Collections.singletonList(book),id->cover);
+            try(LibraryBackup.Archive archive=LibraryBackup.read(new ByteArrayInputStream(out.toByteArray()),temp.getRoot())){
+                Book restored=archive.books.get(0);assertEquals(isbn,restored.id);assertEquals(actualIsbn,restored.isbn);
+                assertArrayEquals(image,java.nio.file.Files.readAllBytes(archive.cover(isbn).toPath()));
+            }
+            StringWriter csv=new StringWriter();Csv.write(csv,Collections.singletonList(book));
+            Book restored=Csv.read(new StringReader(csv.toString())).get(0);
+            assertEquals(isbn,restored.id);assertEquals(actualIsbn,restored.isbn);assertEquals(book.readOn,restored.readOn);
+        }
+    }
     @Test public void localIdentityAndIsbnRoundTripTogether()throws Exception{
         String id=Book.newLocalId();Book book=new Book(id,isbn,"Книга","Автор",42,ReadingStatus.READ,BookLocation.HOME,"2026-06-05");
         ByteArrayOutputStream out=new ByteArrayOutputStream();LibraryBackup.write(out,Collections.singletonList(book),code->new File(temp.getRoot(),"absent"));

@@ -40,62 +40,74 @@ final class TitleBookSearch {
         BookLookup.LookupControl control=new BookLookup.LookupControl();control.deadline=deadline;
         ExecutorService pool=Executors.newFixedThreadPool(4);
         CompletionService<List<Candidate>> completion=new ExecutorCompletionService<>(pool);
-        List<Callable<List<Candidate>>> sources=new ArrayList<>();
-        Map<String,Callable<List<Candidate>>> adapters=new HashMap<>();
-        adapters.put("sindbad",()->sindbad(title));adapters.put("mif",()->mif(title));
-        adapters.put("threeTotal",()->threeTotal(title));adapters.put("google",()->google(title,author));
-        adapters.put("openLibrary",()->openLibrary(title,author));
+        Map<String,Callable<List<Candidate>>> sources=new LinkedHashMap<>();
         Set<Candidate> verified=Collections.newSetFromMap(new ConcurrentHashMap<Candidate,Boolean>());
+        ConcurrentMap<String,FutureTask<Boolean>> checkedImages=new ConcurrentHashMap<>();
+        CoverCheck checkedCover=c->{
+            if(c.book.cover.isEmpty())return false;
+            FutureTask<Boolean> task=new FutureTask<>(()->usableCover.test(c)),existing=checkedImages.putIfAbsent(c.book.cover,task);
+            if(existing==null)task.run();else task=existing;
+            try{return task.get();}catch(InterruptedException e){Thread.currentThread().interrupt();return false;}catch(ExecutionException e){return false;}
+        };
+        PublisherCatalog.Stop stop=c->{
+            if(!relevant(c,title,author)||!strong(c,title,author,isbn))return false;
+            if(!coverOnly)return true;
+            if(checkedCover.test(c)){verified.add(c);return true;}
+            return false;
+        };
+        Map<String,Callable<List<Candidate>>> adapters=new HashMap<>();
+        adapters.put("sindbad",()->sindbad(title,stop));adapters.put("mif",()->mif(title,stop));
+        adapters.put("threeTotal",()->threeTotal(title,stop));adapters.put("google",()->google(title,author));
+        adapters.put("openLibrary",()->openLibrary(title,author));
         PublisherCatalog catalogs=new PublisherCatalog(transport);
         for(BookSources.Source source:BookSources.titleOrder(title,Isbn.normalize(isbn),!key.isEmpty())){
             Callable<List<Candidate>> adapter=adapters.get(source.adapter);
-            if(adapter!=null)sources.add(adapter);
-            else if(!source.get("titleSearch").isEmpty())sources.add(()->catalogs.find(source,title,isbn,c->{
-                if(relevant(c,title,author)&&strong(c,title,author,isbn)&&!c.book.cover.isEmpty()&&usableCover.test(c)){verified.add(c);return true;}
-                return false;
-            }));
+            if(adapter!=null)sources.put(source.name,adapter);
+            else if(!source.get("titleSearch").isEmpty())sources.put(source.name,()->catalogs.find(source,Isbn.normalize(isbn)!=null&&!source.get("isbnSearch").isEmpty()?null:title,isbn,stop));
         }
+        java.util.concurrent.atomic.AtomicBoolean webIncomplete=new java.util.concurrent.atomic.AtomicBoolean();
+        sources.put("Веб-поиск",()->{
+            Result web=new WebDiscovery(transport).find(title,author,isbn,BookLookup.ACTIVE.get().deadline,checkedCover,coverOnly);
+            if(web.incomplete)webIncomplete.set(true);if(coverOnly)verified.addAll(web.candidates);return web.candidates;
+        });
+        LookupPlan plan=new LookupPlan(new ArrayList<>(sources.keySet()));
         List<Future<List<Candidate>>> jobs=new ArrayList<>();
-        for(Callable<List<Candidate>> source:sources)jobs.add(completion.submit(()->{
-            BookLookup.LookupControl child=control.child(5);BookLookup.ACTIVE.set(child);
-            try{
-                child.check();List<Candidate> results=new ArrayList<>();
-                for(Candidate c:source.call())if(relevant(c,title,author)){
-                    boolean check=coverOnly||strong(c,title,author,isbn);
-                    boolean valid=verified.contains(c)||(check&&!c.book.cover.isEmpty()&&usableCover.test(c));
-                    if(valid)verified.add(c);
-                    if(!coverOnly||valid)results.add(c);
-                    if(valid&&strong(c,title,author,isbn))break;
-                }
-                return results;
-            }finally{BookLookup.ACTIVE.remove();}
-        }));
-        List<Candidate> found=new ArrayList<>();boolean incomplete=false,ready=false;
-        long catalogDeadline=deadline-TimeUnit.SECONDS.toNanos(3);
+        List<Candidate> found=new ArrayList<>();boolean incomplete=false;int running=0;
         try{
-            for(int i=0;i<jobs.size();i++){
-                long remaining=catalogDeadline-System.nanoTime();
-                Future<List<Candidate>> next=remaining>0?completion.poll(remaining,TimeUnit.NANOSECONDS):null;
-                if(next==null){incomplete=true;break;}
+            while(running>0||!plan.empty()){
+                control.check();plan.advance(running);
+                while(running<4){
+                    String name=plan.next();if(name==null)break;Callable<List<Candidate>> source=sources.get(name);running++;
+                    jobs.add(completion.submit(()->{
+                        BookLookup.LookupControl child=control.child(plan.budgetSeconds(name));BookLookup.ACTIVE.set(child);
+                        try{
+                            child.check();List<Candidate> results=new ArrayList<>();
+                            for(Candidate c:source.call())if(relevant(c,title,author)){
+                                boolean valid=verified.contains(c)||(coverOnly&&checkedCover.test(c));
+                                if(valid)verified.add(c);
+                                if(!coverOnly||valid)results.add(c);
+                                if((!coverOnly||valid)&&strong(c,title,author,isbn))break;
+                            }
+                            return results;
+                        }finally{BookLookup.ACTIVE.remove();}
+                    }));
+                }
+                Future<List<Candidate>> next=completion.poll(plan.waitNanos(deadline),TimeUnit.NANOSECONDS);
+                if(next==null){if(System.nanoTime()<deadline)continue;incomplete=true;break;}
+                running--;
                 try{found.addAll(next.get());}catch(ExecutionException e){incomplete=true;}
-                for(Candidate c:found)if(verified.contains(c)&&strong(c,title,author,isbn)){ready=true;break;}
-                Set<String> exact=new HashSet<>();
-                if(Isbn.normalize(isbn)==null&&!author.trim().isEmpty())for(Candidate c:found)if(strong(c,title,author,isbn))exact.add(words(c.book.title)+"|"+words(c.book.author)+"|"+c.isbn);
-                if(ready||(!coverOnly&&exact.size()>=3))break;
+                boolean ready=false;for(Candidate c:found)if((!coverOnly||verified.contains(c))&&strong(c,title,author,isbn)){ready=true;break;}
+                if(ready)break;
             }
-        }catch(InterruptedException e){Thread.currentThread().interrupt();incomplete=true;}
+        }catch(InterruptedIOException e){incomplete=true;}
+        catch(InterruptedException e){Thread.currentThread().interrupt();incomplete=true;}
         finally{control.cancel();for(Future<?> job:jobs)job.cancel(true);pool.shutdownNow();}
-        boolean hasCover=false;for(Candidate c:found)if(!c.book.cover.isEmpty())hasCover=true;
-        if(!ready&&!hasCover&&!Thread.currentThread().isInterrupted()&&System.nanoTime()<deadline){
-            Result web=new WebDiscovery(transport).find(title,author,isbn,deadline,usableCover,coverOnly);
-            found.addAll(web.candidates);incomplete|=web.incomplete;
-        }
         String wanted=Isbn.normalize(isbn);
         Collections.sort(found,(a,b)->{
             int edition=Integer.compare(wanted!=null&&wanted.equals(a.isbn)?0:1,wanted!=null&&wanted.equals(b.isbn)?0:1);
             return edition!=0?edition:Integer.compare(titleRank(a.book.title,title),titleRank(b.book.title,title));
         });
-        return new Result(found,incomplete);
+        return new Result(found,incomplete||webIncomplete.get());
     }
     static boolean strong(Candidate c,String title,String author,String isbn){
         String wanted=Isbn.normalize(isbn);
@@ -154,7 +166,7 @@ final class TitleBookSearch {
             results.add(new Candidate(doc.optString("title"),AuthorNames.join(names),cover>0?"https://covers.openlibrary.org/b/id/"+cover+"-M.jpg?default=false":"","Open Library",""));
         }return results;
     }
-    private List<Candidate> sindbad(String title)throws Exception{
+    private List<Candidate> sindbad(String title,PublisherCatalog.Stop stop)throws Exception{
         String base="https://sindbadbooks.ru/";
         Document search=Jsoup.parse(text(base+"index.php?route=product/search&filter_name="+q(title)),base);
         List<Candidate> results=new ArrayList<>();Set<String> links=new LinkedHashSet<>();
@@ -164,7 +176,7 @@ final class TitleBookSearch {
             if(url.startsWith(base+"index.php?")&&url.contains("route=product/product")&&url.matches(".*[?&]product_id=[0-9]+(?:&.*)?"))links.add(url);
             if(links.size()==3)break;
         }
-        for(String url:links){Candidate candidate=parseSindbad(text(url));if(candidate!=null)results.add(candidate);}
+        for(String url:links){Candidate candidate=parseSindbad(text(url));if(candidate!=null){results.add(candidate);if(stop.accept(candidate))break;}}
         return results;
     }
     static Candidate parseSindbad(String html){
@@ -182,7 +194,7 @@ final class TitleBookSearch {
         if(!image.startsWith("https://sindbadbooks.ru/image/"))image="";
         return new Candidate(title.text().trim(),author,image,"Синдбад",isbn);
     }
-    private List<Candidate> mif(String title)throws Exception{
+    private List<Candidate> mif(String title,PublisherCatalog.Stop stop)throws Exception{
         JSONArray products=new JSONObject(text("https://www.mann-ivanov-ferber.ru/product/search?query="+q(title))).optJSONArray("products");
         List<Candidate> results=new ArrayList<>();if(products==null)return results;
         Set<String> visited=new HashSet<>();
@@ -198,10 +210,10 @@ final class TitleBookSearch {
             }
             JSONObject cover=base.optJSONObject("cover");String image=cover==null?"":cover.optString("large",cover.optString("small",""));if(image.startsWith("/assets/"))image="https://www.mann-ivanov-ferber.ru"+image;
             if(!image.startsWith("https://www.mann-ivanov-ferber.ru/assets/"))image="";
-            results.add(new Candidate(name,AuthorNames.join(authors),image,"МИФ",isbn));
+            Candidate candidate=new Candidate(name,AuthorNames.join(authors),image,"МИФ",isbn);results.add(candidate);if(stop.accept(candidate))break;
         }return results;
     }
-    private List<Candidate> threeTotal(String title)throws Exception{
+    private List<Candidate> threeTotal(String title,PublisherCatalog.Stop stop)throws Exception{
         Document doc=Jsoup.parse(text("https://store.3dtotal.com/search?q="+q(title)+"&type=product"),"https://store.3dtotal.com");
         Set<String> links=new LinkedHashSet<>();for(Element a:doc.select("main .product-grid a[href]")){
             String url=a.absUrl("href").split("[?#]",2)[0];if(url.matches("https://store\\.3dtotal\\.com/products/[^/]+"))links.add(url);if(links.size()==3)break;
@@ -215,7 +227,7 @@ final class TitleBookSearch {
             JSONArray variants=p.optJSONArray("variants");String isbn=variants!=null&&variants.length()==1?variants.getJSONObject(0).optString("barcode"):"";
             String author=PublisherPages.threeTotalAuthor(p);
             if(author.isEmpty())try{author=PublisherPages.threeTotalAuthorPage(text(url),name);}catch(IOException ignored){}
-            results.add(new Candidate(name,author,image,"3dtotal Publishing",isbn));
+            Candidate candidate=new Candidate(name,author,image,"3dtotal Publishing",isbn);results.add(candidate);if(stop.accept(candidate))break;
         }return results;
     }
 }

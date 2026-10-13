@@ -11,7 +11,7 @@ final class AuthorNames {
         if(value==null)return "";
         String name=value.replace('\u00a0',' ').replaceAll("\\s+"," ").trim()
             .replaceFirst("(?iu)^(?:авторы?|authors?)\\s*:\\s*","").replaceFirst("(?i)^by\\s+","").trim();
-        if(name.isEmpty()||name.matches("(?iu)(?:не указан[ыа]?|unknown|n/?a|https?://.*|/authors/.*)"))return "";
+        if(name.isEmpty()||name.matches("(?iu)(?:не указан[ыа]?|не определен[оыа]?|не определён[оыа]?|unknown|n/?a|https?://.*|/authors/.*)"))return "";
         return name;
     }
     static String join(Collection<String> values){

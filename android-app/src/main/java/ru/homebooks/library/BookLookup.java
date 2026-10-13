@@ -86,17 +86,18 @@ public final class BookLookup {
 
     private void runSources(List<String> sources,String isbn,String titleHint,Search search,List<String> failures,List<String> needsTitle,ExecutorService pool,LookupControl control){
         CompletionService<Void> completed=new ExecutorCompletionService<>(pool);List<Future<Void>> tasks=new ArrayList<>();
-        Deque<String> waiting=new ArrayDeque<>(sources);int running=0;
+        LookupPlan plan=new LookupPlan(sources);int running=0;
         try{
-            while((running>0||!waiting.isEmpty())&&!search.done()){
+            while((running>0||!plan.empty())&&!search.done()){
                 control.check();
                 if(search.book!=null&&!needsTitle.isEmpty()){
-                    synchronized(needsTitle){for(String retry:needsTitle)waiting.addFirst(retry);needsTitle.clear();}
+                    synchronized(needsTitle){for(String retry:needsTitle)plan.retry(retry);needsTitle.clear();}
                 }
-                while(running<4&&!waiting.isEmpty()){
-                    String source=waiting.removeFirst();running++;
+                plan.advance(running);
+                while(running<4&&!search.done()){
+                    String source=plan.next();if(source==null)break;running++;
                     tasks.add(completed.submit(()->{
-                        LookupControl child=control.child(5);ACTIVE.set(child);
+                        LookupControl child=control.child(plan.budgetSeconds(source));ACTIVE.set(child);
                         try{
                             child.check();String title=search.book==null?titleHint:search.book.title;
                             BookSources.Source definition=BookSources.named(source);
@@ -109,11 +110,10 @@ public final class BookLookup {
                         return null;
                     }));
                 }
-                long remaining=control.deadline-System.nanoTime();
-                Future<Void> next=remaining>0?completed.poll(remaining,TimeUnit.NANOSECONDS):null;
-                if(next==null){failures.add("Время поиска истекло");break;}
+                Future<Void> next=completed.poll(plan.waitNanos(control.deadline),TimeUnit.NANOSECONDS);
+                if(next==null){if(System.nanoTime()<control.deadline)continue;failures.add("Время поиска истекло");break;}
                 next.get();running--;
-                if(running==0&&waiting.isEmpty()&&search.book!=null){synchronized(needsTitle){waiting.addAll(needsTitle);needsTitle.clear();}}
+                if(running==0&&plan.empty()&&search.book!=null){synchronized(needsTitle){for(String retry:needsTitle)plan.retry(retry);needsTitle.clear();}}
             }
         }catch(InterruptedIOException e){failures.add("Время поиска истекло");}
         catch(InterruptedException e){Thread.currentThread().interrupt();}
@@ -131,6 +131,7 @@ public final class BookLookup {
         void cancel(){stopped=true;for(HttpURLConnection connection:connections)connection.disconnect();}
     }
     private byte[] fetch(String url,int limit)throws IOException{
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Lookup cancelled");
         LookupControl control=ACTIVE.get();if(control!=null)control.check();
         byte[] bytes=transport.get(url,limit);if(control!=null)control.check();return bytes;
     }
@@ -262,21 +263,11 @@ public final class BookLookup {
         } catch(Exception e) { return new Result("","",null,"Не удалось прочитать страницу: " + explain(e) + "."); }
     }
     private void webSearch(String isbn, Search search) throws IOException {
-        Document results = Jsoup.parse(text("https://www.bing.com/search?format=rss&q=%22" + isbn + "%22"), "", org.jsoup.parser.Parser.xmlParser());
-        if(results.selectFirst("channel") == null) throw new IOException("Search unavailable");
-        int tried=0;
-        for(Element item:results.select("item")) {
-            // Ignore unrelated search hits, even if the engine silently rewrites the query.
-            if(!item.text().replaceAll("[\\s\\-–]", "").contains(isbn)) continue;
-            Element link=item.selectFirst("link");if(link==null)continue;
-            try {
-                URL url=publicUrl(link.text());
-                if(url.getHost().equalsIgnoreCase("livelib.ru") || url.getHost().toLowerCase(Locale.ROOT).endsWith(".livelib.ru"))continue;
-                Metadata book=WebBookParser.parse(text(url.toString()),isbn,url.getHost());
-                if(search.accept(book))return;
-            } catch(IOException ignored) { }
-            if(++tried>=3)break;
-        }
+        LookupControl control=ACTIVE.get();
+        TitleBookSearch.Result result=new WebDiscovery(this::fetch).find("","",isbn,control==null?System.nanoTime()+TimeUnit.SECONDS.toNanos(5):control.deadline,
+            candidate->isbn.equals(candidate.isbn)&&search.accept(candidate.book),!search.metadataOnly);
+        for(TitleBookSearch.Candidate candidate:result.candidates)if(isbn.equals(candidate.isbn)&&search.accept(candidate.book))return;
+        if(result.incomplete)throw new IOException("Search unavailable");
     }
     static URL publicUrl(String address) throws IOException {
         URL url=new URL(address);
@@ -364,6 +355,7 @@ public final class BookLookup {
         } finally { bitmap.recycle(); }
     }
     private static byte[] download(String address, int limit) throws IOException {
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Lookup cancelled");
         LookupControl control=ACTIVE.get();if(control!=null)control.check();
         URL url = new URL(address);
         if (!"https".equals(url.getProtocol())) throw new IOException("HTTPS required");
@@ -389,6 +381,7 @@ public final class BookLookup {
             try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192]; int n;
                 while ((n = in.read(buffer)) != -1) {
+                    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Lookup cancelled");
                     if(control!=null)control.check();
                     if (out.size() + n > limit) throw new IOException("Response too large");
                     out.write(buffer, 0, n);
