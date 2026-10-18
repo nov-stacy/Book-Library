@@ -30,6 +30,14 @@ public class PublisherLookupTest {
         assertNull(PublisherPages.threeTotal(three,"9785171708894"));
         assertNull(PublisherPages.mif("<p>ISBN 9785001178552</p>","9785001178552"));
     }
+    @Test public void mifIncludesSeparatelyStoredSubtitleAndValidatesItsEdition()throws Exception{
+        String html=fixture("mif-prozrachnye-cvety.html");
+        BookLookup.Metadata book=PublisherPages.mif(html,"9785001959694");assertNotNull(book);
+        assertEquals("Прозрачные цветы акварелью. Рисуем в технике «рентген»",book.title);
+        assertEquals("Ирина Толчина",book.author);assertFalse(book.cover.isEmpty());
+        assertNull(PublisherPages.mif(html,"9785001178552"));
+        assertEquals("МИФ",BookLookup.sourceOrder("9785001959694",false).get(0));
+    }
     @Test public void astUsesHyphenatedIsbnAndStopsAfterCover()throws Exception{
         String html=fixture("ast.html");
         BookLookup lookup=new BookLookup((url,limit)->{

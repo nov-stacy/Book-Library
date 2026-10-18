@@ -4,6 +4,8 @@ import org.junit.Test;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.*;
+import java.net.URLDecoder;
 import static org.junit.Assert.*;
 
 public class TitleBookSearchTest {
@@ -49,6 +51,50 @@ public class TitleBookSearchTest {
         },"").find("Art","","9785001178552");
         assertEquals(1,result.candidates.size());TitleBookSearch.Candidate c=result.candidates.get(0);
         assertEquals("9785001178552",c.isbn);assertEquals("Artist",c.book.author);assertEquals("https://www.mann-ivanov-ferber.ru/assets/art.jpg",c.book.cover);
+    }
+    @Test public void mifFindsFullTitleWhenPublisherSearchOnlyIndexesMainTitle()throws Exception{
+        String title="Прозрачные цветы акварелью. Рисуем в технике «рентген»";
+        for(String isbn:new String[]{"9785001959694",""}){
+            List<String> queries=Collections.synchronizedList(new ArrayList<>());
+            TitleBookSearch.Result result=mifSearch(queries).find(title,"Ирина Толчина",isbn,c->!c.book.cover.isEmpty(),true);
+            assertEquals(1,result.candidates.size());TitleBookSearch.Candidate candidate=result.candidates.get(0);
+            assertEquals(title,candidate.book.title);assertEquals("Ирина Толчина",candidate.book.author);
+            assertEquals("9785001959694",candidate.isbn);assertTrue(candidate.book.cover.endsWith("Prozrachnye_cvety-cover3D-800-transp-min.png"));
+            assertTrue(queries.contains(title));assertTrue(queries.contains("Прозрачные цветы акварелью"));
+        }
+    }
+    @Test public void mifShorterQueryStillRejectsWrongAuthorOrSubtitle()throws Exception{
+        for(String[] query:new String[][]{{"Прозрачные цветы акварелью. Рисуем в технике «рентген»","Другой автор"},{"Прозрачные цветы акварелью. Совершенно другая техника","Ирина Толчина"}}){
+            assertTrue(mifSearch(new ArrayList<>()).find(query[0],query[1],"9785001959694",c->true,true).candidates.isEmpty());
+        }
+    }
+    @Test public void mifLoadsAcrylicCoverWhenProductPageIsStillBeingGenerated()throws Exception{
+        String title="Как рисовать акрилом быстро, свободно и смело",url="https://www.mann-ivanov-ferber.ru/catalog/product/kak-risovat-akrilom-bystro-svobodno-i-smelo/";
+        String html;try(InputStream in=getClass().getResourceAsStream("/publishers/mif-acrylic.html")){html=new String(in.readAllBytes(),StandardCharsets.UTF_8);}
+        String next=org.jsoup.Jsoup.parse(html).selectFirst("script#__NEXT_DATA__").data();
+        org.json.JSONObject loaded=new org.json.JSONObject(next).getJSONObject("props");
+        AtomicInteger dataRequests=new AtomicInteger();
+        TitleBookSearch.Result result=new TitleBookSearch((request,limit)->{
+            if(request.contains("/product/search?query="))return bytes("{\"products\":[{\"url\":\""+url+"\"}]}");
+            if(request.equals(url))return bytes("<script id='__NEXT_DATA__'>{\"props\":{\"pageProps\":{}},\"isFallback\":true,\"buildId\":\"fixture-build\",\"locale\":\"ru\"}</script>");
+            if(request.equals("https://www.mann-ivanov-ferber.ru/_next/data/fixture-build/ru/catalog/product/kak-risovat-akrilom-bystro-svobodno-i-smelo.json")){dataRequests.incrementAndGet();return bytes(loaded.toString());}
+            throw new IOException("Offline catalog fixture");
+        },"").find(title,"Нельсон","9785001466673",c->!c.book.cover.isEmpty(),true);
+        assertEquals(1,dataRequests.get());assertEquals(1,result.candidates.size());TitleBookSearch.Candidate candidate=result.candidates.get(0);
+        assertEquals("9785001466673",candidate.isbn);assertEquals("Марк Нельсон",candidate.book.author);
+        assertEquals(title+". 50 эффектных картин, которые несложно повторить",candidate.book.title);assertTrue(candidate.book.cover.endsWith("-big.png"));
+    }
+    private TitleBookSearch mifSearch(List<String> queries)throws Exception{
+        String html;try(InputStream in=getClass().getResourceAsStream("/publishers/mif-prozrachnye-cvety.html")){html=new String(in.readAllBytes(),StandardCharsets.UTF_8);}
+        return new TitleBookSearch((url,limit)->{
+            if(url.contains("mann-ivanov-ferber.ru/product/search?query=")){
+                String query=URLDecoder.decode(url.substring(url.indexOf("query=")+6),"UTF-8");queries.add(query);
+                return bytes(query.equals("Прозрачные цветы акварелью")?"{\"products\":[{\"url\":\"http://www.mann-ivanov-ferber.ru/catalog/product/prozrachnye-cvety/\"}]}":"{\"products\":[]}");
+            }
+            if(url.endsWith("/catalog/product/prozrachnye-cvety/"))return bytes(html);
+            if(url.contains("openlibrary"))return bytes("{\"docs\":[]}");
+            throw new IOException("Offline catalog fixture");
+        },"");
     }
     @Test public void rejectsUnrelatedTitlesAndAllowsSubtitleAndTypography(){
         assertFalse(TitleBookSearch.relevant(new TitleBookSearch.Candidate("Искусство кино","","","", ""),"Непонятное искусство",""));

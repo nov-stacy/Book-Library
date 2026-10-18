@@ -222,7 +222,7 @@ public final class AddBookActivity extends ComponentActivity {
         });
     }
     private void lookupMissingCover(){
-        if(busy||(editing&&!duplicateCoverOffer))return;
+        if(busy||(editing&&!editMode&&!duplicateCoverOffer))return;
         capture();String name=draftTitle.trim(),writer=draftAuthor.trim(),code=knownIsbn;
         if(name.isEmpty())return;
         coverSearchScroll=contentScroll==null?0:contentScroll.getScrollY();coverSearch=true;busy=true;notice="Ищем обложку по названию и сверяем ISBN…";editor();int token=++request;
@@ -232,7 +232,7 @@ public final class AddBookActivity extends ComponentActivity {
                 java.util.List<TitleBookSearch.Candidate> covers=new java.util.ArrayList<>();
                 for(TitleBookSearch.Candidate candidate:found.candidates)if(!candidate.book.cover.isEmpty())covers.add(candidate);
                 TitleBookSearch.Result result=new TitleBookSearch.Result(covers,found.incomplete);
-                runOnUiThread(()->{if(!active(token))return;coverSearch=false;busy=false;editor();if(covers.isEmpty())missingCoverResult(found.incomplete);else showTitleCandidates(result,true);});
+                runOnUiThread(()->{if(!active(token))return;if(covers.size()==1){previewTitleCandidate(covers.get(0),result,true);return;}coverSearch=false;busy=false;editor();if(covers.isEmpty())missingCoverResult(found.incomplete);else showTitleCandidates(result,true);});
             }catch(Exception e){runOnUiThread(()->{if(active(token)){coverSearch=false;busy=false;editor();missingCoverResult(true);}});}
         });
     }
@@ -259,30 +259,32 @@ public final class AddBookActivity extends ComponentActivity {
         ScrollView scroll=new ScrollView(this);scroll.addView(list);dialog.setView(scroll);dialog.show();
     }
     private void previewTitleCandidate(TitleBookSearch.Candidate candidate,TitleBookSearch.Result candidates,boolean coverOnly){
-        coverSearch=false;busy=false;notice="";editor();int token=++request;
-        BookLookup.Result[] selected={new BookLookup.Result(candidate.book.title,candidate.book.author,null,"")};Bitmap[] preview={null};
-        LinearLayout content=Ui.column(this);Ui.pad(content,20);
-        ImageView image=new ImageView(this);image.setContentDescription("Обложка найденной книги");image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setImageDrawable(new Ui.Symbol("book",Ui.GREEN));
-        if(!candidate.book.cover.isEmpty()){content.addView(image,new LinearLayout.LayoutParams(-1,Ui.dp(this,180)));Ui.gap(content,16);}
-        content.addView(Ui.text(this,candidate.book.title,18));Ui.gap(content,8);
-        if(!candidate.book.author.isEmpty()){content.addView(Ui.muted(this,candidate.book.author,15));Ui.gap(content,8);}
-        content.addView(Ui.muted(this,candidate.book.source+"\n"+candidate.editionNote(knownIsbn),14));
-        ScrollView scroll=new ScrollView(this);scroll.addView(content);
-        Runnable cancelPreview=()->{if(request==token){++request;if(networkTask!=null){networkTask.cancel(true);networkTask=null;}}};
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(coverOnly?"Найденная обложка":"Это ваша книга?").setView(scroll)
-            .setPositiveButton(coverOnly?"Использовать обложку":"Да, использовать",(d,w)->{BookLookup.Result result=selected[0];cancelPreview.run();if(coverOnly)saveScannedCover(isbn,result.cover);else applyTitleCandidate(result);})
-            .setNegativeButton("Назад",(d,w)->{cancelPreview.run();if(candidates.candidates.size()>1)showTitleCandidates(candidates,coverOnly);}).create();
-        dialog.setOnDismissListener(d->{cancelPreview.run();image.setImageDrawable(null);if(preview[0]!=null){preview[0].recycle();preview[0]=null;}});dialog.show();
-        if(coverOnly)dialog.getButton(-1).setEnabled(false);
-        if(candidate.book.cover.isEmpty()){if(coverOnly){dialog.dismiss();missingCoverResult(true);}return;}
+        capture();
+        if(coverOnly){if(!coverSearch)coverSearchScroll=contentScroll==null?0:contentScroll.getScrollY();coverSearch=true;}
+        busy=true;notice="Загружаем обложку для проверки…";editor();int token=++request;
         runNetwork(()->{
-            BookLookup.Result result=new BookLookup().previewTitle(candidate);Bitmap bitmap=result.cover==null?null:BitmapFactory.decodeByteArray(result.cover,0,result.cover.length);
-            runOnUiThread(()->{if(!active(token)||!dialog.isShowing()){if(bitmap!=null)bitmap.recycle();return;}
-                if(coverOnly&&bitmap==null){dialog.dismiss();missingCoverResult(true);return;}
-                selected[0]=result;if(bitmap!=null){preview[0]=bitmap;image.setImageBitmap(bitmap);}else image.setVisibility(View.GONE);
-                if(coverOnly)dialog.getButton(-1).setEnabled(true);
+            BookLookup.Result result=new BookLookup().previewTitle(candidate);
+            Bitmap bitmap=result.cover==null?null:BitmapFactory.decodeByteArray(result.cover,0,result.cover.length);
+            runOnUiThread(()->{
+                if(!active(token)){if(bitmap!=null)bitmap.recycle();return;}
+                coverSearch=false;busy=false;notice="";editor();
+                if(coverOnly&&bitmap==null){missingCoverResult(true);return;}
+                showTitleCandidatePreview(candidate,candidates,coverOnly,result,bitmap);
             });
         });
+    }
+    private void showTitleCandidatePreview(TitleBookSearch.Candidate candidate,TitleBookSearch.Result candidates,boolean coverOnly,BookLookup.Result result,Bitmap bitmap){
+        LinearLayout content=Ui.column(this);Ui.pad(content,20);
+        ImageView image=new ImageView(this);image.setContentDescription("Обложка найденной книги");image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if(bitmap!=null){image.setImageBitmap(bitmap);content.addView(image,new LinearLayout.LayoutParams(-1,Ui.dp(this,180)));Ui.gap(content,16);}
+        content.addView(Ui.text(this,result.title,18));Ui.gap(content,8);
+        if(!result.author.isEmpty()){content.addView(Ui.muted(this,result.author,15));Ui.gap(content,8);}
+        content.addView(Ui.muted(this,candidate.book.source+"\n"+candidate.editionNote(knownIsbn),14));
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(coverOnly?"Найденная обложка":"Это ваша книга?").setView(scroll)
+            .setPositiveButton(coverOnly?"Использовать обложку":"Да, использовать",(d,w)->{if(coverOnly)saveScannedCover(isbn,result.cover);else applyTitleCandidate(result);})
+            .setNegativeButton("Назад",(d,w)->{if(candidates.candidates.size()>1)showTitleCandidates(candidates,coverOnly);}).create();
+        dialog.setOnDismissListener(d->{image.setImageDrawable(null);if(bitmap!=null)bitmap.recycle();});dialog.show();
     }
     private void applyTitleCandidate(BookLookup.Result result){
         if(busy)return;

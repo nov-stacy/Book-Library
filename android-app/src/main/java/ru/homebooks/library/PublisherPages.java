@@ -3,6 +3,8 @@ package ru.homebooks.library;
 import org.json.*;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.*;
 
@@ -28,7 +30,7 @@ final class PublisherPages {
                 if(m.matches()&&isbn.equals(Isbn.normalize(m.group(1))))matches=true;
             }
             if(!matches)return null;
-            JSONObject base=product.getJSONObject("baseData");String title=base.optString("title","").trim();if(title.isEmpty())return null;
+            JSONObject base=product.getJSONObject("baseData");String title=mifTitle(base);if(title.isEmpty())return null;
             List<String> authors=new ArrayList<>();JSONArray names=base.optJSONArray("authors");
             if(names!=null)for(int i=0;i<names.length();i++){JSONObject a=names.optJSONObject(i);if(a!=null&&!a.optString("name","").isEmpty())authors.add(a.optString("name"));}
             JSONObject cover=base.optJSONObject("cover");String image=cover==null?"":cover.optString("large",cover.optString("small",""));
@@ -36,6 +38,28 @@ final class PublisherPages {
             if(!image.startsWith("https://www.mann-ivanov-ferber.ru/assets/"))image="";
             return new BookLookup.Metadata(title,AuthorNames.join(authors),image,"МИФ");
         }catch(JSONException e){return null;}
+    }
+    static String mifTitle(JSONObject base){
+        String title=base.optString("title","").trim(),subtitle=base.optString("titleInList","").trim();
+        if(title.isEmpty()||subtitle.isEmpty()||title.contains(subtitle))return title;
+        return title+". "+subtitle;
+    }
+    static String loadMifPage(String url,BookLookup.Transport transport)throws IOException,JSONException{
+        String html=mifText(url,transport);Element data=Jsoup.parse(html).selectFirst("script#__NEXT_DATA__");
+        if(data==null)return html;
+        JSONObject next=new JSONObject(data.data());if(!next.optBoolean("isFallback",false))return html;
+        String build=next.optString("buildId"),locale=next.optString("locale","ru");
+        if(!url.matches("https://www\\.mann-ivanov-ferber\\.ru/catalog/product/[^/]+/")||!build.matches("[A-Za-z0-9_-]+")||!locale.matches("[a-z]{2}(?:-[A-Za-z]{2})?"))return html;
+        String path=url.substring("https://www.mann-ivanov-ferber.ru".length());
+        String endpoint="https://www.mann-ivanov-ferber.ru/_next/data/"+build+"/"+locale+path.substring(0,path.length()-1)+".json";
+        JSONObject loaded=new JSONObject(mifText(endpoint,transport));
+        next.put("props",new JSONObject().put("pageProps",loaded.getJSONObject("pageProps")));
+        return "<script id=\"__NEXT_DATA__\" type=\"application/json\">"+next+"</script>";
+    }
+    private static String mifText(String url,BookLookup.Transport transport)throws IOException{
+        BookLookup.LookupControl control=BookLookup.ACTIVE.get();if(control!=null)control.check();
+        byte[] data=transport.get(url,3_000_000);if(control!=null)control.check();
+        return new String(data,StandardCharsets.UTF_8);
     }
     static BookLookup.Metadata threeTotal(String json,String isbn){
         try{

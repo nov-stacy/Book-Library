@@ -89,11 +89,12 @@ final class Ui {
     static final class AdaptiveRow extends LinearLayout {
         private final boolean primaryFirst;
         boolean forceStack,contentSizedPrimary;
+        int minimumHorizontalWidth=320;
         AdaptiveRow(Context c,boolean primaryFirst){super(c);this.primaryFirst=primaryFirst;setGravity(Gravity.CENTER_VERTICAL);}
         @Override protected void onMeasure(int widthSpec,int heightSpec){
             int width=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();float needed=0;
             for(int i=0;i<getChildCount();i++){View child=getChildAt(i);if(child instanceof TextView){TextView text=(TextView)child;needed+=text.getPaint().measureText(text.getText().toString())+text.getCompoundPaddingLeft()+text.getCompoundPaddingRight()+dp(getContext(),8);}}
-            boolean stacked=getChildCount()>1&&(forceStack||width<dp(getContext(),320)||getResources().getConfiguration().fontScale>=1.2f||needed>width);
+            boolean stacked=getChildCount()>1&&(forceStack||width<dp(getContext(),minimumHorizontalWidth)||getResources().getConfiguration().fontScale>=1.2f||needed>width);
             setOrientation(stacked?VERTICAL:HORIZONTAL);
             if(primaryFirst&&getChildCount()==2){View primary=getChildAt(stacked?1:0);if(Boolean.TRUE.equals(primary.getTag())){removeView(primary);addView(primary,stacked?0:1);}}
             for(int i=0;i<getChildCount();i++){View child=getChildAt(i);boolean sized=!stacked&&contentSizedPrimary&&Boolean.TRUE.equals(child.getTag());LayoutParams lp=new LayoutParams(stacked?-1:sized?-2:0,-2,stacked||sized?0:1);if(i>0){if(stacked)lp.topMargin=dp(getContext(),8);else lp.setMarginStart(dp(getContext(),8));}LayoutParams current=child.getLayoutParams() instanceof LayoutParams?(LayoutParams)child.getLayoutParams():null;if(current==null||current.width!=lp.width||current.height!=lp.height||current.weight!=lp.weight||current.topMargin!=lp.topMargin||current.getMarginStart()!=lp.getMarginStart())child.setLayoutParams(lp);}

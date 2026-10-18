@@ -191,7 +191,7 @@ public final class BookLookup {
                 JSONObject product=products.optJSONObject(i);if(product==null)continue;
                 String url=product.optString("url","").replace("http://","https://");
                 if(!url.matches("https://www\\.mann-ivanov-ferber\\.ru/catalog/product/[^/]+/")||!visited.add(url))continue;
-                try{if(search.accept(PublisherPages.mif(text(url),isbn)))return;}catch(IOException ignored){}
+                try{if(search.accept(PublisherPages.mif(PublisherPages.loadMifPage(url,this::fetch),isbn)))return;}catch(IOException ignored){}
             }
         }
     }

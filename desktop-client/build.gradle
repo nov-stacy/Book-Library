@@ -1,0 +1,29 @@
+plugins {
+    id 'application'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+application {
+    mainClass = 'ru.homebooks.desktop.DesktopLibraryApp'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('verifyModel', JavaExec) {
+    group = 'verification'
+    description = 'Checks collection assignment and completeness calculations without opening the UI.'
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    args '--self-test'
+}
+
+tasks.named('check') {
+    dependsOn verifyModel
+}

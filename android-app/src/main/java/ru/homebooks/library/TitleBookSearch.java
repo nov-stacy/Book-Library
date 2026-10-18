@@ -195,22 +195,26 @@ final class TitleBookSearch {
         return new Candidate(title.text().trim(),author,image,"Синдбад",isbn);
     }
     private List<Candidate> mif(String title,PublisherCatalog.Stop stop)throws Exception{
-        JSONArray products=new JSONObject(text("https://www.mann-ivanov-ferber.ru/product/search?query="+q(title))).optJSONArray("products");
-        List<Candidate> results=new ArrayList<>();if(products==null)return results;
+        LinkedHashSet<String> queries=new LinkedHashSet<>();queries.add(title.trim());
+        String mainTitle=title.split("[.:]",2)[0].trim();if(mainTitle.length()>=4)queries.add(mainTitle);
+        List<Candidate> results=new ArrayList<>();
         Set<String> visited=new HashSet<>();
-        for(int i=0;i<Math.min(products.length(),3);i++){
-            String url=products.getJSONObject(i).optString("url").replace("http://","https://");
-            if(!url.matches("https://www\\.mann-ivanov-ferber\\.ru/catalog/product/[^/]+/")||!visited.add(url))continue;
-            Element data=Jsoup.parse(text(url)).selectFirst("script#__NEXT_DATA__");if(data==null)continue;
-            JSONObject p=new JSONObject(data.data()).getJSONObject("props").getJSONObject("pageProps").getJSONObject("storeSnapshot").getJSONObject("productCardStore").getJSONObject("product");
-            JSONObject base=p.getJSONObject("baseData");String name=base.optString("title").trim();if(name.isEmpty())continue;
-            List<String> authors=new ArrayList<>();JSONArray names=base.optJSONArray("authors");if(names!=null)for(int j=0;j<names.length();j++)authors.add(names.getJSONObject(j).optString("name"));
-            String isbn="";for(Element line:Jsoup.parse(p.optString("releaseParameters")).select("p")){
-                Matcher match=Pattern.compile("(?i)^ISBN\\s*:?\\s*([0-9Xx\\s–-]+)$").matcher(line.text().trim());if(match.matches())isbn=match.group(1);
+        for(String query:queries){
+            JSONArray products=new JSONObject(text("https://www.mann-ivanov-ferber.ru/product/search?query="+q(query))).optJSONArray("products");if(products==null)continue;
+            for(int i=0;i<Math.min(products.length(),3);i++){
+                String url=products.getJSONObject(i).optString("url").replace("http://","https://");
+                if(!url.matches("https://www\\.mann-ivanov-ferber\\.ru/catalog/product/[^/]+/")||!visited.add(url))continue;
+                Element data=Jsoup.parse(PublisherPages.loadMifPage(url,transport)).selectFirst("script#__NEXT_DATA__");if(data==null)continue;
+                JSONObject p=new JSONObject(data.data()).getJSONObject("props").getJSONObject("pageProps").getJSONObject("storeSnapshot").getJSONObject("productCardStore").getJSONObject("product");
+                JSONObject base=p.getJSONObject("baseData");String name=PublisherPages.mifTitle(base);if(name.isEmpty())continue;
+                List<String> authors=new ArrayList<>();JSONArray names=base.optJSONArray("authors");if(names!=null)for(int j=0;j<names.length();j++)authors.add(names.getJSONObject(j).optString("name"));
+                String isbn="";for(Element line:Jsoup.parse(p.optString("releaseParameters")).select("p")){
+                    Matcher match=Pattern.compile("(?i)^ISBN\\s*:?\\s*([0-9Xx\\s–-]+)$").matcher(line.text().trim());if(match.matches())isbn=match.group(1);
+                }
+                JSONObject cover=base.optJSONObject("cover");String image=cover==null?"":cover.optString("large",cover.optString("small",""));if(image.startsWith("/assets/"))image="https://www.mann-ivanov-ferber.ru"+image;
+                if(!image.startsWith("https://www.mann-ivanov-ferber.ru/assets/"))image="";
+                Candidate candidate=new Candidate(name,AuthorNames.join(authors),image,"МИФ",isbn);results.add(candidate);if(stop.accept(candidate))return results;
             }
-            JSONObject cover=base.optJSONObject("cover");String image=cover==null?"":cover.optString("large",cover.optString("small",""));if(image.startsWith("/assets/"))image="https://www.mann-ivanov-ferber.ru"+image;
-            if(!image.startsWith("https://www.mann-ivanov-ferber.ru/assets/"))image="";
-            Candidate candidate=new Candidate(name,AuthorNames.join(authors),image,"МИФ",isbn);results.add(candidate);if(stop.accept(candidate))break;
         }return results;
     }
     private List<Candidate> threeTotal(String title,PublisherCatalog.Stop stop)throws Exception{

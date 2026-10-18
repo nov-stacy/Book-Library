@@ -70,7 +70,7 @@ public class BookConfirmationTest {
         try{
             AddBookActivity a=found();String id=(String)get(a,"isbn");instrumentation.runOnMainSync(()->((EditText)get(a,"title")).setText("Название перед фото"));
             CoverEditActivity edit=openPhoto(a,photo);click(edit,"Отмена");settle();assertNull(get(a,"draftCoverPath"));assertEquals("Название перед фото",((EditText)get(a,"title")).getText().toString());
-            edit=openPhoto(a,photo);snapshot("cover-format");click(edit,"Повернуть");click(edit,"Выровнять");click(edit,"Готово");settle();
+            edit=openPhoto(a,photo);snapshot("cover-format");click(edit,"Повернуть");click(edit,"Обрезать");click(edit,"Четыре угла");click(edit,"Применить");click(edit,"Готово");settle();
             snapshot("scan-card");assertNotNull(get(a,"draftCoverPath"));assertEquals("Название перед фото",((EditText)get(a,"title")).getText().toString());assertNull(app.store.find(id));
             assertNull(text(a.getWindow().getDecorView(),"Это ваша книга?"));assertNotNull(text(a.getWindow().getDecorView(),"Изменить обложку"));
             click(a,"Сохранить книгу");assertNotNull(app.store.find(id));assertNotNull(BitmapFactory.decodeFile(app.store.cover(id).getAbsolutePath()));
