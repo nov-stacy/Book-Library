@@ -7,11 +7,11 @@ import java.util.*;
 public final class Csv {
     private Csv() {}
     public static void write(Writer out, List<Book> books) throws IOException {
-        out.write("\uFEFFISBN,Название,Автор,Дата добавления (UTC),Статус,Местонахождение,ID книги,Дата прочтения,Тип,ISSN\r\n");
+        out.write("\uFEFFISBN,Название,Автор,Дата добавления (UTC),Статус,Местонахождение,ID книги,Дата прочтения,Тип,ISSN,Язык книги\r\n");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         for (Book book : books) {
-            out.write(cell(book.isbn) + "," + cell(book.title) + "," + cell(book.author) + "," + cell(format.format(new Date(book.addedAt))) + "," + cell(book.status.label) + "," + cell(book.location.label) + "," + cell(book.id) + "," + cell(book.readOn) + "," + cell(book.kind.label) + "," + cell(book.issn) + "\r\n");
+            out.write(cell(book.isbn) + "," + cell(book.title) + "," + cell(book.author) + "," + cell(format.format(new Date(book.addedAt))) + "," + cell(book.status.label) + "," + cell(book.location.label) + "," + cell(book.id) + "," + cell(book.readOn) + "," + cell(book.kind.label) + "," + cell(book.issn) + "," + cell(book.language == BookLanguage.UNSPECIFIED ? "" : book.language.label) + "\r\n");
         }
         out.flush();
     }
@@ -36,6 +36,7 @@ public final class Csv {
         if(cell.length()>0||!row.isEmpty()||closed){row.add(cell.toString());rows.add(row);}
         if(rows.isEmpty())throw new IOException("CSV пуст");
         List<String> header=rows.get(0);int isbn=column(header,"isbn","isbn-13","isbn13"),title=column(header,"название","title"),author=column(header,"автор","author"),date=column(header,"дата добавления (utc)","added_at","addedat"),status=column(header,"статус","status"),location=column(header,"местонахождение","location"),identity=column(header,"id книги","book_id"),readDate=column(header,"дата прочтения","read_on","readon"),kind=column(header,"тип","publication_kind"),issn=column(header,"issn");
+        int languageColumn = column(header, "язык книги", "язык", "language");
         if(title<0)throw new IOException("Нужен столбец Название (или title)");
         List<Book> books=new ArrayList<>();long now=System.currentTimeMillis();
         SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.ROOT);format.setTimeZone(TimeZone.getTimeZone("UTC"));format.setLenient(false);
@@ -78,7 +79,12 @@ public final class Csv {
                 try{publication=BookKind.fromLabel(values.get(kind).trim());}
                 catch(IllegalArgumentException invalid){throw new IOException(error+"неизвестный тип книги");}
             }
-            books.add(new Book(code,actualIsbn,name,by,timestamp,reading,place,readOn,publication,serial));
+            BookLanguage language = BookLanguage.UNSPECIFIED;
+            if (languageColumn >= 0) {
+                try { language = BookLanguage.fromLabel(values.get(languageColumn)); }
+                catch (IllegalArgumentException invalid) { throw new IOException(error + "неизвестный язык книги", invalid); }
+            }
+            books.add(new Book(code,actualIsbn,name,by,timestamp,reading,place,readOn,publication,serial,language));
         }
         return books;
     }

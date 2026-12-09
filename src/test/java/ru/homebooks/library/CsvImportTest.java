@@ -23,9 +23,34 @@ public class CsvImportTest {
         List<Book> books=Csv.read(new StringReader("ISBN;title;author\r\n0-306-40615-2;\"Название; часть\";Автор\r\n"));
         assertEquals("9780306406157",books.get(0).isbn);assertEquals("Название; часть",books.get(0).title);assertEquals(ReadingStatus.NONE,books.get(0).status);
     }
+    @Test public void languageSurvivesCsvExportAndImport() throws Exception {
+        Book book = Csv.read(new StringReader("title,language\nКнига,  english  ")).get(0);
+        StringWriter output = new StringWriter();
+        Csv.write(output, Collections.singletonList(book));
+        assertTrue(output.toString().contains("Английский"));
+        assertEquals(BookLanguage.ENGLISH, Csv.read(new StringReader(output.toString())).get(0).language);
+    }
+
+    @Test public void acceptsFrenchAndExportsItsRussianLabel() throws Exception {
+        Book book = Csv.read(new StringReader("title,language\nLivre,french")).get(0);
+        StringWriter output = new StringWriter();
+        Csv.write(output, Collections.singletonList(book));
+        assertEquals("Французский", book.language.label);
+        assertEquals(book.language, Csv.read(new StringReader(output.toString())).get(0).language);
+    }
+
+    @Test public void rejectsUnsupportedLanguageFromCsv() throws Exception {
+        try {
+            Csv.read(new StringReader("title,language\nКнига,Японский"));
+            fail("Accepted an unsupported language");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("язык"));
+        }
+    }
+
     @Test public void acceptsOldFourColumnExport()throws Exception{
         Book book=Csv.read(new StringReader("ISBN,Название,Автор,Дата добавления (UTC)\n9780306406157,Книга,,1970-01-01T00:00:00Z")).get(0);
-        assertEquals(0,book.addedAt);assertEquals("",book.author);assertEquals(ReadingStatus.NONE,book.status);
+        assertEquals(0,book.addedAt);assertEquals(BookLanguage.UNSPECIFIED,book.language);assertEquals("",book.author);assertEquals(ReadingStatus.NONE,book.status);
     }
     @Test public void rejectsMalformedRowsStatusesDatesAndQuotes()throws Exception{
         for(String csv:Arrays.asList("ISBN,Название\n9780306406158,Книга","ISBN,Название\n9780306406157,\"Книга","ISBN,Название\n9780306406157,Книга,лишнее","ISBN,Название,Статус\n9780306406157,Книга,неизвестно","ISBN,Название,Дата добавления (UTC)\n9780306406157,Книга,2026-02-30T00:00:00Z")){

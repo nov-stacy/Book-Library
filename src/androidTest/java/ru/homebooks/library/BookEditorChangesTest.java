@@ -38,6 +38,56 @@ public class BookEditorChangesTest {
         }finally{app.io.submit(()->{app.store.delete(Collections.singleton(book.id));app.store.deleteBookSeries(journal);}).get();}
     }
 
+    @Test public void bookLanguageUsesFixedChoicesAndSurvivesRecreation() throws Exception {
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 29);
+        LibraryApp app = app();
+        Book book = new Book("", "Книга для проверки языка", "", 1);
+        app.io.submit(() -> app.store.save(book)).get();
+        try (ActivityScenario<AddBookActivity> scenario = ActivityScenario.launch(
+                new Intent(app, AddBookActivity.class).putExtra("isbn", book.id))) {
+            ready(scenario);
+            scenario.onActivity(a -> {
+                call(a, "beginBookEdit");
+                View row = ((View) get(a, "propertyPanel")).findViewWithTag("book-language");
+                assertNotNull(row);
+                assertTrue(row.performClick());
+            });
+            scenario.onActivity(a -> selectLanguageOption("Русский"));
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertNotNull(text((View) get(a, "propertyPanel"), "Русский"));
+                call(a, "save");
+            });
+            ready(scenario);
+            scenario.onActivity(a -> {
+                assertNotNull(text(a.getWindow().getDecorView(), "Русский"));
+                call(a, "beginBookEdit");
+                View row = ((View) get(a, "propertyPanel")).findViewWithTag("book-language");
+                assertTrue(row.performClick());
+            });
+            scenario.onActivity(a -> {
+                selectLanguageOption("Французский");
+                call(a, "cancelEdit");
+                assertNotNull(text(a.getWindow().getDecorView(), "Русский"));
+            });
+            assertEquals(BookLanguage.RUSSIAN, app.io.submit(() -> app.store.find(book.id).language).get());
+        } finally {
+            app.io.submit(() -> app.store.delete(Collections.singleton(book.id))).get();
+        }
+    }
+
+    private static void selectLanguageOption(String label) {
+        View option = text(BookFilterTestUi.dialog(), label);
+        assertNotNull(option);
+        View list = option;
+        while (list.getParent() instanceof View && !(list instanceof ListView)) list = (View) list.getParent();
+        assertTrue(list instanceof ListView);
+        ListView languages = (ListView) list;
+        int position = languages.getPositionForView(option);
+        assertTrue(languages.performItemClick(option, position, languages.getItemIdAtPosition(position)));
+        BookFilterTestUi.choose("Сохранить");
+    }
+
     @Test public void cancellingCoverSearchKeepsDraftAndInvalidatesLateResults()throws Exception{
         LibraryApp app=app();
         try(ActivityScenario<AddBookActivity> scenario=ActivityScenario.launch(new Intent(app,AddBookActivity.class))){

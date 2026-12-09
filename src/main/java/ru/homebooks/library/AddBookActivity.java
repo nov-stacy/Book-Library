@@ -48,6 +48,7 @@ public final class AddBookActivity extends ComponentActivity {
     private String draftCoverPath;
     private BookLocation location=BookLocation.HOME,originalLocation=BookLocation.HOME;
     private BookKind kind=BookKind.BOOK,originalKind=BookKind.BOOK;
+    private BookLanguage language = BookLanguage.UNSPECIFIED, originalLanguage = BookLanguage.UNSPECIFIED;
     private ReadingStatus readingStatus=ReadingStatus.NONE;
     private ReadingStatus originalReadingStatus=ReadingStatus.NONE;
     private String originalTitle="", originalAuthor="";
@@ -101,6 +102,8 @@ public final class AddBookActivity extends ComponentActivity {
         saveOperation=new androidx.lifecycle.ViewModelProvider(this).get(BookCardOperation.class);
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){public void handleOnBackPressed(){leave();}});
         if(state!=null){issnDialogOpen=state.getBoolean("issnDialogOpen");pendingIssnInput=state.getString("pendingIssnInput");kind=BookKind.fromId(state.getInt("publicationKind",0));originalKind=BookKind.fromId(state.getInt("originalPublicationKind",kind.id));isbnScanMode=state.getInt("isbnScanMode");pendingIsbnInput=state.getString("pendingIsbnInput");offerCover=state.getBoolean("offerCover");confirming=state.getBoolean("confirming");confirmationFlow=state.getBoolean("confirmationFlow");continuous=state.getBoolean("continuous");lookupEntry=state.getBoolean("lookupEntry");lastIsbn=state.getString("lastIsbn","");lastTitle=state.getString("lastTitle","");lastDuplicate=state.getBoolean("lastDuplicate");draftCoverPath=state.getString("draftCoverPath");scanCoverBook=state.getString("scanCoverBook");pendingScanUri=state.getString("pendingScanUri");pendingCoverPhoto=state.getBoolean("pendingCoverPhoto");java.util.ArrayList<String> groups=state.getStringArrayList("draftCollections");if(groups!=null)draftCollections.addAll(groups);java.util.ArrayList<String> originalGroups=state.getStringArrayList("originalCollections");if(originalGroups!=null)originalCollections.addAll(originalGroups);if(state.containsKey("draftTypeId"))draftTypeId=state.getLong("draftTypeId");if(state.containsKey("originalTypeId"))originalTypeId=state.getLong("originalTypeId");if(state.containsKey("draftSeriesId"))draftSeriesId=state.getLong("draftSeriesId");if(state.containsKey("originalSeriesId"))originalSeriesId=state.getLong("originalSeriesId");draftSeriesKind=state.getInt("draftSeriesKind",-1);originalSeriesKind=state.getInt("originalSeriesKind",-1);seriesPosition=state.getString("seriesPosition","");issueNumber=state.getString("issueNumber","");issueDate=state.getString("issueDate","");originalSeriesPosition=state.getString("originalSeriesPosition",seriesPosition);originalIssueNumber=state.getString("originalIssueNumber",issueNumber);originalIssueDate=state.getString("originalIssueDate",issueDate);knownIssn=state.getString("knownIssn","");originalKnownIssn=state.getString("originalKnownIssn",knownIssn);knownIsbn=state.getString("knownIsbn","");readOn=state.getString("readOn","");originalReadOn=state.getString("originalReadOn",readOn);location=BookLocation.fromId(state.getInt("location",0));originalLocation=BookLocation.fromId(state.getInt("originalLocation",location.id));isbn=state.getString("isbn");if(!state.containsKey("knownIsbn")&&isbn!=null&&!Book.isLocalId(isbn))knownIsbn=isbn;originalKnownIsbn=state.getString("originalKnownIsbn",knownIsbn);draftTitle=state.getString("title","");draftAuthor=state.getString("author","");addedAt=state.getLong("date");notice=state.getString("notice","");readingStatus=ReadingStatus.fromId(state.getInt("readingStatus",0));originalReadingStatus=ReadingStatus.fromId(state.getInt("originalReadingStatus",readingStatus.id));editing=state.getBoolean("editing");editMode=state.getBoolean("editMode");originalTitle=state.getString("originalTitle",draftTitle);originalAuthor=state.getString("originalAuthor",draftAuthor);
+            language = BookLanguage.fromId(state.getInt("language"));
+            originalLanguage = BookLanguage.fromId(state.getInt("originalLanguage", language.id));
             confirming=false;confirmationFlow=false;
             busy=saveOperation.pending();
             if(state.getBoolean("busy")&&!busy)notice=state.getBoolean("saving")?"Сохранение прервано. Проверьте карточку и повторите.":"Поиск прерван. Нажмите «Повторить поиск» или заполните карточку.";
@@ -112,7 +115,10 @@ public final class AddBookActivity extends ComponentActivity {
         if(Intent.ACTION_SEND.equals(getIntent().getAction()))sharePage(getIntent().getStringExtra(Intent.EXTRA_TEXT));
         saveOperation.state.observe(this,this::renderSave);
     }
-    @Override protected void onSaveInstanceState(Bundle state){saveIssnDialogState(state);state.putInt("publicationKind",kind.id);state.putInt("originalPublicationKind",originalKind.id);state.putInt("isbnScanMode",isbnScanMode);state.putString("pendingIsbnInput",pendingIsbnInput);state.putBoolean("saving",saveOperation.pending());capture();state.putBoolean("manualEntry",manualEntry);state.putString("manualIsbn",manualEntry&&isbnInput!=null?isbnInput.getText().toString():manualIsbn);state.putBoolean("offerCover",offerCover);state.putBoolean("confirming",confirming);state.putBoolean("confirmationFlow",confirmationFlow);state.putBoolean("continuous",continuous);state.putBoolean("lookupEntry",lookupEntry);state.putString("lastIsbn",lastIsbn);state.putString("lastTitle",lastTitle);state.putBoolean("lastDuplicate",lastDuplicate);state.putString("draftCoverPath",draftCoverPath);state.putString("scanCoverBook",scanCoverBook);state.putString("pendingScanUri",pendingScanUri);state.putBoolean("pendingCoverPhoto",pendingCoverPhoto);state.putStringArrayList("draftCollections",new java.util.ArrayList<>(draftCollections));state.putStringArrayList("originalCollections",new java.util.ArrayList<>(originalCollections));if(draftTypeId!=null)state.putLong("draftTypeId",draftTypeId);if(originalTypeId!=null)state.putLong("originalTypeId",originalTypeId);if(draftSeriesId!=null)state.putLong("draftSeriesId",draftSeriesId);if(originalSeriesId!=null)state.putLong("originalSeriesId",originalSeriesId);state.putInt("draftSeriesKind",draftSeriesKind);state.putInt("originalSeriesKind",originalSeriesKind);state.putString("seriesPosition",seriesPosition);state.putString("issueNumber",issueNumber);state.putString("issueDate",issueDate);state.putString("originalSeriesPosition",originalSeriesPosition);state.putString("originalIssueNumber",originalIssueNumber);state.putString("originalIssueDate",originalIssueDate);state.putString("knownIssn",knownIssn);state.putString("originalKnownIssn",originalKnownIssn);state.putString("knownIsbn",knownIsbn);state.putString("originalKnownIsbn",originalKnownIsbn);state.putString("readOn",readOn);state.putString("originalReadOn",originalReadOn);state.putInt("location",location.id);state.putInt("originalLocation",originalLocation.id);state.putString("isbn",isbn);state.putString("title",draftTitle);state.putString("author",draftAuthor);state.putLong("date",addedAt);state.putString("notice",notice);state.putBoolean("busy",busy);state.putInt("readingStatus",readingStatus.id);state.putInt("originalReadingStatus",originalReadingStatus.id);state.putBoolean("editing",editing);state.putBoolean("editMode",editMode);state.putString("originalTitle",originalTitle);state.putString("originalAuthor",originalAuthor);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putInt("language", language.id);
+        state.putInt("originalLanguage", originalLanguage.id);
+        saveIssnDialogState(state);state.putInt("publicationKind",kind.id);state.putInt("originalPublicationKind",originalKind.id);state.putInt("isbnScanMode",isbnScanMode);state.putString("pendingIsbnInput",pendingIsbnInput);state.putBoolean("saving",saveOperation.pending());capture();state.putBoolean("manualEntry",manualEntry);state.putString("manualIsbn",manualEntry&&isbnInput!=null?isbnInput.getText().toString():manualIsbn);state.putBoolean("offerCover",offerCover);state.putBoolean("confirming",confirming);state.putBoolean("confirmationFlow",confirmationFlow);state.putBoolean("continuous",continuous);state.putBoolean("lookupEntry",lookupEntry);state.putString("lastIsbn",lastIsbn);state.putString("lastTitle",lastTitle);state.putBoolean("lastDuplicate",lastDuplicate);state.putString("draftCoverPath",draftCoverPath);state.putString("scanCoverBook",scanCoverBook);state.putString("pendingScanUri",pendingScanUri);state.putBoolean("pendingCoverPhoto",pendingCoverPhoto);state.putStringArrayList("draftCollections",new java.util.ArrayList<>(draftCollections));state.putStringArrayList("originalCollections",new java.util.ArrayList<>(originalCollections));if(draftTypeId!=null)state.putLong("draftTypeId",draftTypeId);if(originalTypeId!=null)state.putLong("originalTypeId",originalTypeId);if(draftSeriesId!=null)state.putLong("draftSeriesId",draftSeriesId);if(originalSeriesId!=null)state.putLong("originalSeriesId",originalSeriesId);state.putInt("draftSeriesKind",draftSeriesKind);state.putInt("originalSeriesKind",originalSeriesKind);state.putString("seriesPosition",seriesPosition);state.putString("issueNumber",issueNumber);state.putString("issueDate",issueDate);state.putString("originalSeriesPosition",originalSeriesPosition);state.putString("originalIssueNumber",originalIssueNumber);state.putString("originalIssueDate",originalIssueDate);state.putString("knownIssn",knownIssn);state.putString("originalKnownIssn",originalKnownIssn);state.putString("knownIsbn",knownIsbn);state.putString("originalKnownIsbn",originalKnownIsbn);state.putString("readOn",readOn);state.putString("originalReadOn",originalReadOn);state.putInt("location",location.id);state.putInt("originalLocation",originalLocation.id);state.putString("isbn",isbn);state.putString("title",draftTitle);state.putString("author",draftAuthor);state.putLong("date",addedAt);state.putString("notice",notice);state.putBoolean("busy",busy);state.putInt("readingStatus",readingStatus.id);state.putInt("originalReadingStatus",originalReadingStatus.id);state.putBoolean("editing",editing);state.putBoolean("editMode",editMode);state.putString("originalTitle",originalTitle);state.putString("originalAuthor",originalAuthor);super.onSaveInstanceState(state);}
     private void capture(){if(title!=null){draftTitle=title.getText().toString();String entered=author.getText().toString();draftAuthor=entered.trim().equalsIgnoreCase("Не определено")||entered.trim().equalsIgnoreCase("Не определёно")?"":entered;}}
     private void shell(String eyebrow,String heading){
         title=null;author=null;propertyPanel=null;editorRendered=false;
@@ -142,6 +148,7 @@ public final class AddBookActivity extends ComponentActivity {
         cancelAddOperation();clearDraftCover();
         continuous=false;lookupEntry=false;coverSearch=false;offerCover=false;
         scanCoverBook=null;pendingScanUri=null;pendingCoverPhoto=false;pendingIsbnInput=null;isbnScanMode=0;
+        language = originalLanguage = BookLanguage.UNSPECIFIED;
         manualIsbn="";notice="";draftTitle="";draftAuthor="";originalTitle="";originalAuthor="";
         knownIsbn="";originalKnownIsbn="";readOn="";originalReadOn="";
         location=BookLocation.HOME;originalLocation=BookLocation.HOME;
@@ -153,6 +160,7 @@ public final class AddBookActivity extends ComponentActivity {
         newManualBook(code,"",false);
     }
     private void newManualBook(String code,String serial,boolean scanNext){
+        language = originalLanguage = BookLanguage.UNSPECIFIED;
         clearDraftCover();draftCollections.clear();originalCollections.clear();draftTypeId=null;originalTypeId=null;clearSeriesDraft();resetKind();knownIssn=serial;originalKnownIssn=serial;knownIsbn=code;originalKnownIsbn=code;readOn="";originalReadOn="";isbn=Book.newLocalId();draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;location=BookLocation.HOME;
         busy=false;editing=false;editMode=true;continuous=scanNext;lookupEntry=false;notice="";editor();
     }
@@ -195,10 +203,12 @@ public final class AddBookActivity extends ComponentActivity {
     private void openIsbn(String raw){
         clearDraftCover();confirming=false;confirmationFlow=false;draftCollections.clear();
         String code=Book.isLocalId(raw)?raw:Isbn.normalize(raw);if(code==null){toast("Некорректный ISBN");return;}
+        language = originalLanguage = BookLanguage.UNSPECIFIED;
         knownIsbn=Book.isLocalId(code)?"":code;originalKnownIsbn=knownIsbn;readOn="";originalReadOn="";isbn=code;location=BookLocation.HOME;readingStatus=ReadingStatus.NONE;originalReadingStatus=ReadingStatus.NONE;draftTypeId=null;originalTypeId=null;clearSeriesDraft();resetKind();knownIssn="";originalKnownIssn="";draftTitle="";draftAuthor="";addedAt=System.currentTimeMillis();busy=true;editing=false;editMode=false;notice="Проверяем вашу библиотеку…";editor();int token=++request;
         boolean searchByIsbn=lookupEntry&&!Book.isLocalId(code);
         app.io.execute(()->{try{Book byId=app.store.find(code);Book found=searchByIsbn?app.store.findByIsbn(code):byId;if(found==null&&!searchByIsbn)found=app.store.findByIsbn(code);String newId=byId==null?code:Book.newLocalId();Book saved=found;java.util.Set<String> savedGroups=new java.util.LinkedHashSet<>();Long savedType=null,savedSeries=null;BookSeries.Member savedMembership=null;int savedSeriesKind=-1;if(saved!=null){for(BookCollection group:app.store.collections())if(group.isbns.contains(saved.id))savedGroups.add(Long.toString(group.id));savedType=app.store.bookTypeIdForBook(saved.id);savedSeries=app.store.bookSeriesIdForBook(saved.id);savedMembership=app.store.bookSeriesMembership(saved.id);if(savedSeries!=null){BookSeries item=app.store.bookSeries(savedSeries);if(item!=null)savedSeriesKind=item.kind;}}Long readyType=savedType,readySeries=savedSeries;BookSeries.Member readyMembership=savedMembership;int readySeriesKind=savedSeriesKind;runOnUiThread(()->{if(!active(token))return;
             if(saved!=null){isbn=saved.id;knownIssn=saved.issn;originalKnownIssn=knownIssn;knownIsbn=saved.isbn;originalKnownIsbn=knownIsbn;if(lookupEntry){lastIsbn=code;lastTitle=saved.title;lastDuplicate=true;busy=false;continueAfterDuplicate();return;}
+                language = originalLanguage = saved.language;
                 draftCollections.clear();draftCollections.addAll(savedGroups);originalCollections.clear();originalCollections.addAll(savedGroups);draftTypeId=readyType;originalTypeId=readyType;draftSeriesId=readySeries;originalSeriesId=readySeries;draftSeriesKind=readySeriesKind;originalSeriesKind=readySeriesKind;seriesPosition=readyMembership==null?"":readyMembership.position;issueNumber=readyMembership==null?"":readyMembership.issueNumber;issueDate=readyMembership==null?"":readyMembership.issueDate;originalSeriesPosition=seriesPosition;originalIssueNumber=issueNumber;originalIssueDate=issueDate;busy=false;editing=true;editMode=false;kind=saved.kind;originalKind=kind;readOn=saved.readOn;originalReadOn=readOn;readingStatus=saved.status;originalReadingStatus=readingStatus;location=saved.location;originalLocation=location;draftTitle=saved.title;draftAuthor=saved.author;originalTitle=saved.title;originalAuthor=saved.author;addedAt=saved.addedAt;notice="Сохранено на телефоне";editor();
             }else if(Book.isLocalId(code)){busy=false;notice="Книга не найдена";toast(notice);finish();}else{isbn=newId;lookup(null);}
         });}catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;notice="Не удалось прочитать библиотеку. Попробуйте ещё раз.";editor();}});}});
@@ -375,6 +385,7 @@ public final class AddBookActivity extends ComponentActivity {
         row.addView(arrow,new LinearLayout.LayoutParams(Ui.dp(this,20),Ui.dp(this,20)));row.setOnClickListener(v->open.run());
     }
     private void beginBookEdit(){
+        originalLanguage = language;
         originalKnownIssn=knownIssn;originalKind=kind;originalLocation=location;originalReadOn=readOn;originalKnownIsbn=knownIsbn;originalTitle=draftTitle;originalAuthor=draftAuthor;originalCollections.clear();originalCollections.addAll(draftCollections);originalTypeId=draftTypeId;originalSeriesId=draftSeriesId;originalSeriesKind=draftSeriesKind;originalSeriesPosition=seriesPosition;originalIssueNumber=issueNumber;originalIssueDate=issueDate;originalReadingStatus=readingStatus;editMode=true;editor();
     }
     private void bookCard(ImageView cover,String codeValue){
@@ -389,6 +400,7 @@ public final class AddBookActivity extends ComponentActivity {
         LinearLayout details=Ui.column(this);details.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,14));
         if(readingStatus==ReadingStatus.READ||!readOn.isEmpty())cardDetail(details,"history","Дата прочтения",ReadingDate.label(readOn));
         cardDetail(details,kind.icon,"Тип",kind.label);
+        cardDetail(details, "globe", "Язык книги", language.label);
         TextView typeName=cardDetail(details,"tag","Тематика книги","Без тематики");
         TextView collectionName=cardDetail(details,"folder","Коллекция","Без коллекции");
         TextView seriesName=cardDetail(details,"library",draftSeriesKind==BookSeries.PERIODICAL?"Журнал":"Серия","Вне серии");
@@ -501,7 +513,7 @@ public final class AddBookActivity extends ComponentActivity {
             }
             return;
         }
-        Book book = new Book(isbn, knownIsbn, draftTitle, draftAuthor, addedAt, readingStatus, location, readOn, kind, knownIssn);
+        Book book = new Book(isbn, knownIsbn, draftTitle, draftAuthor, addedAt, readingStatus, location, readOn, kind, knownIssn, language);
         java.util.List<Long> groups = new java.util.ArrayList<>();
         for (String id : draftCollections) groups.add(Long.parseLong(id));
         boolean seriesChanged = !java.util.Objects.equals(draftSeriesId, originalSeriesId)
@@ -567,6 +579,7 @@ public final class AddBookActivity extends ComponentActivity {
         originalIssueDate = issueDate;
         originalReadingStatus = readingStatus;
         originalKind = kind;
+        originalLanguage = language;
         originalLocation = location;
         originalReadOn = readOn;
         originalKnownIssn = knownIssn;
@@ -579,7 +592,7 @@ public final class AddBookActivity extends ComponentActivity {
         return !draftTitle.equals(originalTitle) || !draftAuthor.equals(originalAuthor)
             || !knownIssn.equals(originalKnownIssn) || !knownIsbn.equals(originalKnownIsbn)
             || !readOn.equals(originalReadOn) || location != originalLocation
-            || kind != originalKind || readingStatus != originalReadingStatus
+            || kind != originalKind || language != originalLanguage || readingStatus != originalReadingStatus
             || !java.util.Objects.equals(draftTypeId, originalTypeId)
             || !java.util.Objects.equals(draftSeriesId, originalSeriesId)
             || !seriesPosition.equals(originalSeriesPosition)
@@ -653,6 +666,11 @@ public final class AddBookActivity extends ComponentActivity {
         propertyPanel.removeAllViews();
         propertyPanel.addView(Ui.property(this,"Статус",readingStatus.label,Ui.INK,this::chooseStatus));Ui.divider(propertyPanel);
         Ui.PropertyRow kindRow=Ui.property(this,"Тип",kind.label,Ui.INK,this::chooseKind);kindRow.setIcon(kind.icon,Ui.GREEN);propertyPanel.addView(kindRow);Ui.divider(propertyPanel);
+        Ui.PropertyRow languageRow = Ui.property(this, "Язык книги", language.label, Ui.INK, this::chooseLanguage);
+        languageRow.setIcon("globe", Ui.GREEN);
+        languageRow.setTag("book-language");
+        propertyPanel.addView(languageRow);
+        Ui.divider(propertyPanel);
         Ui.PropertyRow typeRow=Ui.property(this,"Тематика книги","Без тематики",Ui.INK,this::chooseType);propertyPanel.addView(typeRow);updateTypeRow(typeRow);Ui.divider(propertyPanel);
         Ui.PropertyRow collectionRow=Ui.property(this,"Коллекция",draftCollections.isEmpty()?"Без коллекции":"Загрузка…",Ui.INK,()->{
             capture();CollectionUi.forDraft(this,new java.util.LinkedHashSet<>(draftCollections),values->{draftCollections.clear();draftCollections.addAll(values);},this::refreshProperties);
@@ -755,6 +773,15 @@ public final class AddBookActivity extends ComponentActivity {
         for(int i=0;i<choices.length;i++)labels[i]=choices[i].label;
         chooseOption("Тип",labels,kind.ordinal(),index->{kind=choices[index];refreshProperties();});
     }
+    private void chooseLanguage() {
+        BookLanguage[] choices = BookLanguage.values();
+        String[] labels = new String[choices.length];
+        for (int i = 0; i < choices.length; i++) labels[i] = choices[i].label;
+        chooseOption("Язык книги", labels, language.ordinal(), index -> {
+            language = choices[index];
+            refreshProperties();
+        });
+    }
     private void chooseLocation(){
         capture();BookLocation[] choices={BookLocation.HOME,BookLocation.PARENTS};String[] labels={"У меня","У родителей"};int selected=location==BookLocation.PARENTS?1:0;
         chooseOption("Местонахождение",labels,selected,index->{location=choices[index];refreshProperties();});
@@ -795,7 +822,9 @@ public final class AddBookActivity extends ComponentActivity {
                 catch(Exception e){runOnUiThread(()->{if(active(token)){busy=false;editor();toast("Не удалось удалить книгу. Попробуйте ещё раз.");}});}});
             }).show();
     }
-    private void cancelEdit(){clearDraftCover();draftCollections.clear();draftCollections.addAll(originalCollections);draftTypeId=originalTypeId;draftSeriesId=originalSeriesId;draftSeriesKind=originalSeriesKind;seriesPosition=originalSeriesPosition;issueNumber=originalIssueNumber;issueDate=originalIssueDate;kind=originalKind;readingStatus=originalReadingStatus;location=originalLocation;readOn=originalReadOn;knownIssn=originalKnownIssn;knownIsbn=originalKnownIsbn;draftTitle=originalTitle;draftAuthor=originalAuthor;editMode=false;editor();}
+    private void cancelEdit(){
+        language = originalLanguage;
+        clearDraftCover();draftCollections.clear();draftCollections.addAll(originalCollections);draftTypeId=originalTypeId;draftSeriesId=originalSeriesId;draftSeriesKind=originalSeriesKind;seriesPosition=originalSeriesPosition;issueNumber=originalIssueNumber;issueDate=originalIssueDate;kind=originalKind;readingStatus=originalReadingStatus;location=originalLocation;readOn=originalReadOn;knownIssn=originalKnownIssn;knownIsbn=originalKnownIsbn;draftTitle=originalTitle;draftAuthor=originalAuthor;editMode=false;editor();}
     private void startCoverScan(){
         if(isbn==null||busy)return;
         capture();scanCoverBook=isbn;pendingScanUri=null;

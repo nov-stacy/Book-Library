@@ -81,6 +81,44 @@ public class BookFiltersUiTest {
         }finally{app.io.submit(()->{app.store.delete(ids);app.store.deleteBookType(type);}).get();}
     }
 
+    @Test public void languagesFilterAppliesResetsAndSurvivesRecreation() throws Exception {
+        LibraryApp app = app();
+        String prefix = "Language filter " + UUID.randomUUID();
+        Book russian = new Book(Book.newLocalId(), "", prefix + " Russian", "", 1, ReadingStatus.READ,
+            BookLocation.HOME, "", BookKind.BOOK, "", BookLanguage.RUSSIAN);
+        Book french = new Book(Book.newLocalId(), "", prefix + " French", "", 2, ReadingStatus.NONE,
+            BookLocation.HOME, "", BookKind.BOOK, "", BookLanguage.FRENCH);
+        Book unspecified = new Book("", prefix + " unspecified", "", 3);
+        List<String> ids = Arrays.asList(russian.id, french.id, unspecified.id);
+        app.io.submit(() -> {
+            app.store.save(russian);
+            app.store.save(french);
+            app.store.save(unspecified);
+        }).get();
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(new Intent(app, MainActivity.class))) {
+            scenario.onActivity(a -> ((EditText) field(a, "search")).setText(prefix));
+            awaitVisible(scenario, russian.id, french.id, unspecified.id);
+            scenario.onActivity(a -> {
+                BookFilterTestUi.open(a);
+                BookFilterTestUi.section("Язык книги");
+                BookFilterTestUi.choose("Французский");
+                BookFilterTestUi.choose("Язык не указан");
+            });
+            apply(app);
+            awaitVisible(scenario, french.id, unspecified.id);
+            scenario.recreate();
+            awaitVisible(scenario, french.id, unspecified.id);
+            scenario.onActivity(a -> {
+                BookFilterTestUi.open(a);
+                BookFilterTestUi.choose("Сбросить");
+            });
+            apply(app);
+            awaitVisible(scenario, russian.id, french.id, unspecified.id);
+        } finally {
+            app.io.submit(() -> app.store.delete(ids)).get();
+        }
+    }
+
     @Test public void longTopicListKeepsApplyAndCancelVisibleAtLargeFont()throws Exception {
         LibraryApp app=app();String prefix="Long "+UUID.randomUUID().toString().substring(0,8);
         List<Long> created=app.io.submit(()->{

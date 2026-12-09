@@ -34,6 +34,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean typePage;
     private BookKind kindFilter;
     private final Set<Long> typeFilterIds = new LinkedHashSet<>();
+    private final Set<BookLanguage> languageFilters = EnumSet.noneOf(BookLanguage.class);
     private boolean manualCollectionOrder;
     private List<String> collectionOrderIds = new ArrayList<>();
     private boolean withoutCollection, withoutCover,withoutType;
@@ -77,6 +78,10 @@ public final class MainActivity extends ComponentActivity {
         super.onCreate(state);withoutCover=state!=null&&state.getBoolean("withoutCover");withoutCollection=state!=null&&state.getBoolean("withoutCollection");withoutType=state!=null&&state.getBoolean("withoutType");app=(LibraryApp)getApplication();collectionId=getIntent().getLongExtra("collectionId",-1);typePage=getIntent().hasExtra("bookTypeId");if(state!=null&&state.containsKey("typeFilterId"))typeFilterId=state.getLong("typeFilterId");else if(typePage)typeFilterId=getIntent().getLongExtra("bookTypeId",-1);
         if(getIntent().hasExtra("bookKindId")){try{kindFilter=BookKind.fromId(getIntent().getIntExtra("bookKindId",0));}catch(IllegalArgumentException invalid){kindFilter=null;}}
         if (state != null) {
+            int[] restoredLanguages = state.getIntArray("languageFilters");
+            if (restoredLanguages != null) {
+                for (int id : restoredLanguages) languageFilters.add(BookLanguage.fromId(id));
+            }
             long[] restoredTypes = state.getLongArray("typeFilterIds");
             if (restoredTypes != null) for (long id : restoredTypes) typeFilterIds.add(id);
             else if (!typePage && typeFilterId != null) typeFilterIds.add(typeFilterId);
@@ -205,6 +210,10 @@ public final class MainActivity extends ComponentActivity {
         state.putBoolean("withoutType",withoutType);if(typeFilterId!=null)state.putLong("typeFilterId",typeFilterId);
         long[] types = new long[typeFilterIds.size()]; int at = 0; for (long id : typeFilterIds) types[at++] = id;
         state.putLongArray("typeFilterIds",types);state.putBoolean("manualCollectionOrder",manualCollectionOrder);
+        int[] languages = new int[languageFilters.size()];
+        int languageAt = 0;
+        for (BookLanguage language : languageFilters) languages[languageAt++] = language.id;
+        state.putIntArray("languageFilters", languages);
         state.putString("collectionSort",sortOrder.name());
         int[] statuses = new int[statusFilters.size()]; int statusAt = 0;
         for (ReadingStatus status : statusFilters) statuses[statusAt++] = status.id;
@@ -336,6 +345,7 @@ public final class MainActivity extends ComponentActivity {
     private void updateFilters(){
         int groups = (statusFilters.size() < ReadingStatus.values().length ? 1 : 0)
             + (!typePage && (!typeFilterIds.isEmpty() || withoutType) ? 1 : 0)
+            + (languageFilters.isEmpty() ? 0 : 1)
             + (withoutCover ? 1 : 0) + (withoutCollection ? 1 : 0);
         String label = "Фильтры" + (groups == 0 ? "" : " · " + groups);
         filterButton.setText(label);filterButton.setContentDescription(label + ". Открыть фильтры книг");
@@ -349,6 +359,7 @@ public final class MainActivity extends ComponentActivity {
     private void chooseFilter(){
         BookFilterSheet.Selection selection = new BookFilterSheet.Selection();
         selection.statuses.addAll(statusFilters);selection.typeIds.addAll(typeFilterIds);
+        selection.languages.addAll(languageFilters);
         selection.withoutType=withoutType;selection.withoutCover=withoutCover;selection.withoutCollection=withoutCollection;
         if(filterSheet!=null)filterSheet.dismiss();
         filterSheet = new BookFilterSheet(this,selection,bookTypes,!typePage,collectionId<0,
@@ -356,6 +367,8 @@ public final class MainActivity extends ComponentActivity {
             typePage ? typeFilterId : null,search.getText().toString(),app.filtering,chosen->{
                 statusFilters.clear();statusFilters.addAll(chosen.statuses);
                 typeFilterIds.clear();typeFilterIds.addAll(chosen.typeIds);withoutType=chosen.withoutType;
+                languageFilters.clear();
+                languageFilters.addAll(chosen.languages);
                 withoutCover=chosen.withoutCover;withoutCollection=chosen.withoutCollection;
                 updateFilters();adapter.filter(search.getText().toString());
             });
@@ -514,7 +527,7 @@ public final class MainActivity extends ComponentActivity {
             int token = ++filterRequest;
             if (filterTask != null) filterTask.cancel(true);
             BookListIndex.Query criteria = BookListIndex.Query.withStatuses(query, statusFilters, typePage && typeFilterId != null ? Collections.singleton(typeFilterId) : typeFilterIds,
-                withoutCover, withoutCollection, withoutType, booksWithCovers, collectedBooks, kindFilter);
+                withoutCover, withoutCollection, withoutType, booksWithCovers, collectedBooks, kindFilter, languageFilters);
             BookSort order = manualCollectionOrder ? null : sortOrder;
             List<Book> source = all;
             Map<String,BookType> types = bookTypeLabels;
@@ -540,7 +553,7 @@ public final class MainActivity extends ComponentActivity {
             int total=all.size();
             if(query.kind!=null){total=0;for(Book book:all)if(book.kind==query.kind)total++;}
             count.setText(!query.withoutCover && !query.withoutCollection && !query.withoutType
-                && query.typeIds.isEmpty() && !query.hasStatusFilter() && query.text.isEmpty()
+                && query.typeIds.isEmpty() && query.languages.isEmpty() && !query.hasStatusFilter() && query.text.isEmpty()
                 ? Ui.booksLabel(total) : items.size() + " из " + Ui.booksLabel(total));
             count.setContentDescription("Показано книг: " + items.size() + " из " + total);
             emptyTitle.setText(total==0 && query.text.isEmpty()

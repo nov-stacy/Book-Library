@@ -36,7 +36,14 @@ final class BookFilterTestUi {
         catch(ReflectiveOperationException error){throw new AssertionError(error);}
     }
     static void section(String name) {
-        View header=dialog().findViewWithTag("filter-group-"+(name.equals("Тематики")?"topics":"statuses"));assertNotNull(header);
+        String key = switch (name) {
+            case "Тематики" -> "topics";
+            case "Язык книги" -> "languages";
+            case "Статус чтения" -> "statuses";
+            default -> throw new AssertionError("Unknown filter section: " + name);
+        };
+        View header = dialog().findViewWithTag("filter-group-" + key);
+        assertNotNull(header);
         ViewGroup parent=(ViewGroup)header.getParent();View body=parent.getChildAt(parent.indexOfChild(header)+1);
         if(body.getVisibility()!=View.VISIBLE)assertTrue(header.performClick());
     }

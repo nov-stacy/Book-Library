@@ -18,9 +18,11 @@ final class BookFilterSheet {
     static final class Selection {
         final Set<ReadingStatus> statuses = EnumSet.noneOf(ReadingStatus.class);
         final Set<Long> typeIds = new LinkedHashSet<>();
+        final Set<BookLanguage> languages = EnumSet.noneOf(BookLanguage.class);
         boolean withoutType, withoutCover, withoutCollection;
         Selection copy() {
             Selection value = new Selection();value.statuses.addAll(statuses);value.typeIds.addAll(typeIds);
+            value.languages.addAll(languages);
             value.withoutType=withoutType;value.withoutCover=withoutCover;value.withoutCollection=withoutCollection;
             return value;
         }
@@ -44,12 +46,13 @@ final class BookFilterSheet {
     private final BookKind kind;
     private final Long fixedType;
     private final String search;
-    private final LinearLayout statusBody, typeBody;
-    private final GroupHeader statusHeader, typeHeader;
+    private final LinearLayout statusBody, typeBody, languageBody;
+    private final GroupHeader statusHeader, typeHeader, languageHeader;
     private final Button apply;
-    private final TextView statusSelectionCount, typeSelectionCount;
+    private final TextView statusSelectionCount, typeSelectionCount, languageSelectionCount;
     private final Map<ReadingStatus,CheckBox> statusChecks = new EnumMap<>(ReadingStatus.class);
     private final Map<Long,CheckBox> typeChecks = new LinkedHashMap<>();
+    private final Map<BookLanguage, CheckBox> languageChecks = new EnumMap<>(BookLanguage.class);
     private final CheckBox noType, noCover, noCollection;
     private boolean updating, dismissed;
     private int countRequest;
@@ -126,6 +129,36 @@ final class BookFilterSheet {
             noType.setOnCheckedChangeListener((button,checked)->{if(!updating){pending.withoutType=checked;update();}});
             addChoice(typeBody,noType,"Без тематики",null,booksForType(null));groupSeparator(content);
         }
+        languageHeader = new GroupHeader("Язык книги", "languages");
+        content.addView(languageHeader);
+        languageBody = Ui.column(activity);
+        languageBody.setPadding(0, Ui.dp(activity, 9), 0, 0);
+        content.addView(languageBody);
+        languageSelectionCount = Ui.muted(activity, "", 13);
+        Button allLanguages = smallAction("Все языки", () -> {
+            pending.languages.clear();
+            update();
+        });
+        languageBody.addView(selectionRow(languageSelectionCount, allLanguages));
+        Ui.gap(languageBody, 4);
+        BookLanguage[] languages = BookLanguage.values();
+        int[] languageCounts = new int[languages.length];
+        for (Book book : this.books) {
+            if (inScope(book)) languageCounts[book.language.ordinal()]++;
+        }
+        for (BookLanguage language : languages) {
+            String label = languageFilterLabel(language);
+            CheckBox check = check(label);
+            languageChecks.put(language, check);
+            check.setOnCheckedChangeListener((button, checked) -> {
+                if (updating) return;
+                if (checked) pending.languages.add(language);
+                else pending.languages.remove(language);
+                update();
+            });
+            addChoice(languageBody, check, label, null, languageCounts[language.ordinal()]);
+        }
+        groupSeparator(content);
         Ui.gap(content,3);content.addView(Ui.muted(activity,"Дополнительно",13));Ui.gap(content,4);
         noCover=check("Без обложки");addChoice(content,noCover,"Без обложки",null,-1);
         noCover.setOnCheckedChangeListener((button,checked)->{if(!updating){pending.withoutCover=checked;update();}});
@@ -141,6 +174,7 @@ final class BookFilterSheet {
             if(showTypes&&result.withoutType&&result.typeIds.size()==this.types.size()){
                 result.typeIds.clear();result.withoutType=false;
             }
+            if (result.languages.size() == BookLanguage.values().length) result.languages.clear();
             applied.accept(result);dialog.dismiss();
         });
         apply.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{Ui.MUTED,Color.WHITE}));
@@ -151,6 +185,7 @@ final class BookFilterSheet {
         panel.addView(apply,new LinearLayout.LayoutParams(-1,-2));Ui.gap(panel,8);
         Button reset=secondary("Сбросить",()->{
             pending.statuses.addAll(EnumSet.allOf(ReadingStatus.class));pending.typeIds.clear();
+            pending.languages.clear();
             pending.withoutType=false;pending.withoutCover=false;pending.withoutCollection=false;update();
         });
         Button cancel=secondary("Отмена",dialog::dismiss);
@@ -158,6 +193,7 @@ final class BookFilterSheet {
         panel.addView(actions);
         statusHeader.setOnClickListener(v->expand(statusBody.getVisibility()!=View.VISIBLE?statusBody:null));
         typeHeader.setOnClickListener(v->expand(typeBody.getVisibility()!=View.VISIBLE?typeBody:null));
+        languageHeader.setOnClickListener(v -> expand(languageBody.getVisibility() != View.VISIBLE ? languageBody : null));
         expand(statusBody);
         dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
         dialog.setOnDismissListener(ignored->{dismissed=true;countRequest++;if(countTask!=null)countTask.cancel(true);});
@@ -234,9 +270,13 @@ final class BookFilterSheet {
     }
     private int booksForStatus(ReadingStatus status) {int count=0;for(Book book:books)if(inScope(book)&&book.status==status)count++;return count;}
     private int booksForType(Long id) {int count=0;for(Book book:books)if(inScope(book)){BookType type=assignments.get(book.id);if(id==null?type==null:type!=null&&type.id==id)count++;}return count;}
+    private static String languageFilterLabel(BookLanguage language) {
+        return language == BookLanguage.UNSPECIFIED ? "Язык не указан" : language.label;
+    }
     private void expand(View body) {
         statusBody.setVisibility(body==statusBody?View.VISIBLE:View.GONE);
         typeBody.setVisibility(showTypes&&body==typeBody?View.VISIBLE:View.GONE);
+        languageBody.setVisibility(body == languageBody ? View.VISIBLE : View.GONE);
         updateHeaders();
     }
     private void updateHeaders() {
@@ -247,11 +287,19 @@ final class BookFilterSheet {
         labels.clear();for(BookType type:types)if(pending.typeIds.contains(type.id))labels.add(type.name);if(pending.withoutType)labels.add("Без тематики");
         typeHeader.bind(labels.isEmpty()?"Все тематики":android.text.TextUtils.join(", ",labels),typeBody.getVisibility()==View.VISIBLE);
         typeSelectionCount.setText(labels.isEmpty()?"Без ограничений":"Выбрано: "+labels.size());
+        labels.clear();
+        for (BookLanguage language : pending.languages) labels.add(languageFilterLabel(language));
+        languageHeader.bind(labels.isEmpty() ? "Все языки" : android.text.TextUtils.join(", ", labels),
+            languageBody.getVisibility() == View.VISIBLE);
+        languageSelectionCount.setText(labels.isEmpty() ? "Без ограничений" : "Выбрано: " + labels.size());
     }
     private void update() {
         updating=true;
         for(Map.Entry<ReadingStatus,CheckBox> entry:statusChecks.entrySet())entry.getValue().setChecked(pending.statuses.contains(entry.getKey()));
         for(Map.Entry<Long,CheckBox> entry:typeChecks.entrySet())entry.getValue().setChecked(pending.typeIds.contains(entry.getKey()));
+        for (Map.Entry<BookLanguage, CheckBox> entry : languageChecks.entrySet()) {
+            entry.getValue().setChecked(pending.languages.contains(entry.getKey()));
+        }
         noType.setChecked(pending.withoutType);noCover.setChecked(pending.withoutCover);noCollection.setChecked(pending.withoutCollection);
         updating=false;updateHeaders();
         int token=++countRequest;if(countTask!=null)countTask.cancel(true);
@@ -259,7 +307,7 @@ final class BookFilterSheet {
         if(pending.statuses.isEmpty())return;
         BookListIndex.Query query=BookListIndex.Query.withStatuses(search,pending.statuses,
             fixedType==null?pending.typeIds:Collections.singleton(fixedType),pending.withoutCover,pending.withoutCollection,
-            fixedType==null&&pending.withoutType,covered,collected,kind);
+            fixedType==null&&pending.withoutType,covered,collected,kind,pending.languages);
         countTask=executor.submit(()->{
             if(index==null)index=new BookListIndex(books,assignments,series,memberships);
             List<Book> result=index.filter(query,null);if(result==null)return;

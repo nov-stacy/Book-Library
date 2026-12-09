@@ -9,6 +9,7 @@ final class BookListIndex {
         final Set<ReadingStatus> statuses;
         final BookKind kind;
         final Set<Long> typeIds;
+        final Set<BookLanguage> languages;
         final boolean withoutCover, withoutCollection, withoutType;
         final Set<String> covered, collected;
 
@@ -19,20 +20,28 @@ final class BookListIndex {
         Query(String text, ReadingStatus status, Set<Long> typeIds, boolean withoutCover,
               boolean withoutCollection, boolean withoutType, Set<String> covered, Set<String> collected, BookKind kind) {
             this(text, typeIds, withoutCover, withoutCollection, withoutType, covered, collected, kind,
-                status == null ? EnumSet.allOf(ReadingStatus.class) : EnumSet.of(status));
+                status == null ? EnumSet.allOf(ReadingStatus.class) : EnumSet.of(status), Collections.emptySet());
         }
         static Query withStatuses(String text, Set<ReadingStatus> statuses, Set<Long> typeIds,
                                   boolean withoutCover, boolean withoutCollection, boolean withoutType,
                                   Set<String> covered, Set<String> collected, BookKind kind) {
-            return new Query(text, typeIds, withoutCover, withoutCollection, withoutType, covered, collected, kind, statuses);
+            return withStatuses(text, statuses, typeIds, withoutCover, withoutCollection, withoutType,
+                covered, collected, kind, Collections.emptySet());
+        }
+        static Query withStatuses(String text, Set<ReadingStatus> statuses, Set<Long> typeIds,
+                                  boolean withoutCover, boolean withoutCollection, boolean withoutType,
+                                  Set<String> covered, Set<String> collected, BookKind kind, Set<BookLanguage> languages) {
+            return new Query(text, typeIds, withoutCover, withoutCollection, withoutType, covered, collected,
+                kind, statuses, languages);
         }
         private Query(String text, Set<Long> typeIds, boolean withoutCover, boolean withoutCollection,
                       boolean withoutType, Set<String> covered, Set<String> collected, BookKind kind,
-                      Set<ReadingStatus> statuses) {
+                      Set<ReadingStatus> statuses, Set<BookLanguage> languages) {
             this.kind=kind;
             this.text = text.trim().toLowerCase(Locale.ROOT);
             this.statuses = Collections.unmodifiableSet(new HashSet<>(statuses));
             this.typeIds = typeIds == null ? Collections.emptySet() : new HashSet<>(typeIds);
+            this.languages = Collections.unmodifiableSet(new HashSet<>(languages));
             this.withoutCover = withoutCover;
             this.withoutCollection = withoutCollection;
             this.withoutType = withoutType;
@@ -78,6 +87,7 @@ final class BookListIndex {
                 && (query.typeIds.isEmpty() && !query.withoutType
                     || type == null && query.withoutType
                     || type != null && query.typeIds.contains(type.id))
+                && (query.languages.isEmpty() || query.languages.contains(book.language))
                 && query.statuses.contains(book.status)
                 && text.get(book.id).contains(query.text)) result.add(book);
         }

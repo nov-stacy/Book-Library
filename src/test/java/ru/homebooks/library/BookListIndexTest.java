@@ -82,6 +82,25 @@ public class BookListIndexTest {
         assertEquals(Arrays.asList(first, second, third), index.filter(all, BookSort.TITLE_ASC));
     }
 
+    @Test public void selectedLanguagesIncludeUnspecifiedBooksAndCombineWithStatus() {
+        Book russian = new Book(first.id, first.isbn, first.title, first.author, first.addedAt,
+            ReadingStatus.READ, BookLocation.HOME, "", BookKind.BOOK, "", BookLanguage.RUSSIAN);
+        Book english = new Book(second.id, second.isbn, second.title, second.author, second.addedAt,
+            ReadingStatus.READING, BookLocation.HOME, "", BookKind.BOOK, "", BookLanguage.ENGLISH);
+        BookListIndex index = new BookListIndex(Arrays.asList(russian, english, third), Collections.emptyMap(),
+            Collections.emptyMap(), Collections.emptyMap());
+        Set<BookLanguage> selected = EnumSet.of(BookLanguage.RUSSIAN, BookLanguage.UNSPECIFIED);
+        BookListIndex.Query query = BookListIndex.Query.withStatuses("", EnumSet.allOf(ReadingStatus.class),
+            Collections.emptySet(), false, false, false, Collections.emptySet(), Collections.emptySet(), null, selected);
+        selected.clear();
+        assertEquals(Arrays.asList(russian, third), index.filter(query, null));
+
+        BookListIndex.Query withStatus = BookListIndex.Query.withStatuses("", EnumSet.of(ReadingStatus.NONE),
+            Collections.emptySet(), false, false, false, Collections.emptySet(), Collections.emptySet(), null,
+            EnumSet.of(BookLanguage.RUSSIAN, BookLanguage.UNSPECIFIED));
+        assertEquals(Collections.singletonList(third), index.filter(withStatus, null));
+    }
+
     @Test public void manualCollectionOrderSurvivesFilteringAndOtherSorts() {
         BookListIndex index = index();
         BookListIndex.Query all = query("", null, null, false, false, false);

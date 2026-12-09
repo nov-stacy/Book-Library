@@ -26,6 +26,19 @@ public class LibraryBackupTest {
             assertEquals(isbn,restored.id);assertEquals(actualIsbn,restored.isbn);assertEquals(book.readOn,restored.readOn);
         }
     }
+    @Test public void languageSurvivesZipAndDefaultsToEmptyInOldArchives() throws Exception {
+        Book book = Csv.read(new StringReader("title,language\nLivre,Французский")).get(0);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        LibraryBackup.write(output, Collections.singletonList(book), id -> new File(temp.getRoot(), "absent"));
+        try (LibraryBackup.Archive archive = LibraryBackup.read(new ByteArrayInputStream(output.toByteArray()), temp.getRoot())) {
+            assertEquals(BookLanguage.FRENCH, archive.books.get(0).language);
+        }
+        try (LibraryBackup.Archive archive = LibraryBackup.read(
+                new ByteArrayInputStream(zip("library.json", manifest(false))), temp.getRoot())) {
+            assertEquals(BookLanguage.UNSPECIFIED, archive.books.get(0).language);
+        }
+    }
+
     @Test public void localIdentityAndIsbnRoundTripTogether()throws Exception{
         String id=Book.newLocalId();Book book=new Book(id,isbn,"Книга","Автор",42,ReadingStatus.READ,BookLocation.HOME,"2026-06-05");
         ByteArrayOutputStream out=new ByteArrayOutputStream();LibraryBackup.write(out,Collections.singletonList(book),code->new File(temp.getRoot(),"absent"));

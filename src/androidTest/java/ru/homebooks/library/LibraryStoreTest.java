@@ -98,6 +98,7 @@ public class LibraryStoreTest {
         LibraryStore store=new LibraryStore(context,name);
         try{
             Book b=store.find("9780306406157");assertEquals("",b.readOn);assertEquals(ReadingStatus.READ,b.status);
+            assertEquals(BookLanguage.UNSPECIFIED, b.language);
             store.saveEdited(new Book(b.id,b.title,b.author,b.addedAt,b.status,b.location,"2024-02-29"));
             store.save(new Book(b.id,"Новое название",b.author,200));store.close();store=new LibraryStore(context,name);
             assertEquals("2024-02-29",store.find(b.id).readOn);assertEquals(100,store.find(b.id).addedAt);
@@ -204,8 +205,13 @@ public class LibraryStoreTest {
         String name="test-csv-"+java.util.UUID.randomUUID()+".db";LibraryStore store=new LibraryStore(context,name);
         try{
             store.save(new Book("9780306406157","Моя книга","Мой автор",123,ReadingStatus.READING));
-            java.util.List<Book> books=Csv.read(new java.io.StringReader("ISBN,Название,Статус\n9780306406157,Чужое,Прочитано\n9780804429573,Новая,Хочу прочитать\n9780804429573,Дубль,Прочитано"));
+            java.util.List<Book> books=Csv.read(new java.io.StringReader("ISBN,Название,Статус,Язык книги"
+                + "\n9780306406157,Чужое,Прочитано,Русский"
+                + "\n9780804429573,Новая,Хочу прочитать,Английский"
+                + "\n9780804429573,Дубль,Прочитано,Русский"));
             assertEquals(1,store.importMissing(books));assertEquals(0,store.importMissing(books));
+            assertEquals(BookLanguage.RUSSIAN, store.find("9780306406157").language);
+            assertEquals(BookLanguage.ENGLISH, store.find("9780804429573").language);
             assertEquals("Моя книга",store.find("9780306406157").title);assertEquals(ReadingStatus.READING,store.find("9780306406157").status);
             assertEquals("Новая",store.find("9780804429573").title);assertEquals(ReadingStatus.WANT,store.find("9780804429573").status);
             try{store.importMissing(java.util.Arrays.asList(new Book("9785042296574","Откат","",1),new Book("invalid","Ошибка","",1)));fail();}catch(IllegalArgumentException expected){}

@@ -1,6 +1,7 @@
 package ru.homebooks.library;
 
 public final class Book {
+    public final BookLanguage language;
     public final String id, isbn, issn, title, author;
     public final long addedAt;
     public final String readOn;
@@ -26,6 +27,11 @@ public final class Book {
         this(id,isbn,title,author,addedAt,status,location,readOn,kind,"");
     }
     public Book(String id,String isbn,String title,String author,long addedAt,ReadingStatus status,BookLocation location,String readOn,BookKind kind,String issn){
+        this(id,isbn,title,author,addedAt,status,location,readOn,kind,issn,BookLanguage.UNSPECIFIED);
+    }
+    public Book(String id, String isbn, String title, String author, long addedAt,
+                ReadingStatus status, BookLocation location, String readOn, BookKind kind, String issn, BookLanguage language) {
+        this.language = java.util.Objects.requireNonNull(language);
         String normalized=issn==null?null:issn.trim().isEmpty()?"":Issn.normalize(issn);
         if(normalized==null)throw new IllegalArgumentException("Некорректный ISSN");
         this.issn=normalized;

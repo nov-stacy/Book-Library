@@ -8,6 +8,7 @@ import java.util.zip.*;
 
 /** Versioned portable archive. Input is staged and fully validated before touching the library. */
 final class LibraryBackup {
+    private static final int VERSION = 12;
     private static final long MAX_ENTRY=16L*1024*1024, MAX_TOTAL=512L*1024*1024;
     interface Covers { File get(String isbn); }
     static final class Archive implements Closeable {
@@ -46,11 +47,11 @@ final class LibraryBackup {
         if(books.size()>50000)throw new IOException("Слишком много книг в копии");
         try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(output))){
             JSONObject manifest=new JSONObject();JSONArray rows=new JSONArray();
-            manifest.put("format","home-library-backup");manifest.put("version",10);
+            manifest.put("format","home-library-backup");manifest.put("version",VERSION);
             manifest.put("readingMaps",readingMaps.toJson());
             manifest.put("createdAt",System.currentTimeMillis());
             for(Book b:books){
-                JSONObject row=new JSONObject();row.put("isbn",b.isbn);row.put("issn",b.issn);row.put("id",b.id);row.put("title",b.title);row.put("author",b.author);
+                JSONObject row=new JSONObject();row.put("isbn",b.isbn);row.put("issn",b.issn);row.put("id",b.id);row.put("title",b.title);row.put("author",b.author);row.put("language",b.language.id);
                 row.put("publicationKind",b.kind.id);row.put("readOn",b.readOn);row.put("addedAt",b.addedAt);row.put("status",b.status.id);row.put("location",b.location.id);row.put("cover",covers.get(b.id).isFile());rows.put(row);
             }
             manifest.put("books",rows);
@@ -94,13 +95,18 @@ final class LibraryBackup {
             if(!metadata.isFile())throw new IOException("В файле нет данных резервной копии");
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=new FileInputStream(metadata)){copy(in,bytes,MAX_ENTRY);}
             JSONObject manifest=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
-            if(!"home-library-backup".equals(manifest.getString("format"))||(manifest.getInt("version")<1||manifest.getInt("version")>10))throw new IOException("Этот формат копии не поддерживается");
+            if(!"home-library-backup".equals(manifest.getString("format"))||(manifest.getInt("version")<1||manifest.getInt("version")>VERSION))throw new IOException("Этот формат копии не поддерживается");
             JSONArray rows=manifest.getJSONArray("books");if(rows.length()>50000)throw new IOException("Слишком много книг в копии");
             List<Book> books=new ArrayList<>();Set<String> codes=new HashSet<>();
             for(int i=0;i<rows.length();i++){
                 JSONObject row=rows.getJSONObject(i);String isbn=row.getString("isbn"),title=row.getString("title"),author=row.getString("author");
                 String serial=manifest.getInt("version")>=10?row.getString("issn"):"";
                 if(!serial.isEmpty()&&!serial.equals(Issn.normalize(serial)))throw new IOException("Некорректный ISSN в копии");
+                BookLanguage language = BookLanguage.UNSPECIFIED;
+                if (manifest.getInt("version") >= 11) {
+                    try { language = BookLanguage.fromId(row.getInt("language")); }
+                    catch (IllegalArgumentException invalid) { throw new IOException("Некорректный язык книги в копии", invalid); }
+                }
                 String key=manifest.getInt("version")>=3?row.getString("id"):isbn;
                 int location=row.optInt("location",0);if(location<0||location>2)throw new IOException("Некорректное местонахождение книги");
                 BookKind kind=BookKind.BOOK;
@@ -113,7 +119,7 @@ final class LibraryBackup {
                 if(!Book.validId(key)||(!isbn.isEmpty()&&!isbn.equals(Isbn.normalize(isbn)))||!codes.add(key)||title.trim().isEmpty()||title.length()>10000||author.length()>10000||date<0||status<0||status>3)throw new IOException("Некорректные данные книги в копии");
                 boolean cover=row.getBoolean("cover");String coverName="covers/"+key+".jpg";
                 if(cover!=names.contains(coverName)||(cover&&new File(directory,coverName).length()==0))throw new IOException("В копии отсутствует обложка или нарушена структура");
-                names.remove(coverName);books.add(new Book(key,isbn,title,author,date,ReadingStatus.fromId(status),BookLocation.fromId(location),readOn,kind,serial));
+                names.remove(coverName);books.add(new Book(key,isbn,title,author,date,ReadingStatus.fromId(status),BookLocation.fromId(location),readOn,kind,serial,language));
             }
             names.remove("library.json");names.remove("books.csv");if(!names.isEmpty())throw new IOException("В копии есть обложки неизвестных книг");
             List<BookCollection> groups=new ArrayList<>();Set<String> groupNames=new HashSet<>();
