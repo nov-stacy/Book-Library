@@ -37,7 +37,7 @@ public class CompactButtonTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
             for(float scale:new float[]{1f,1.3f}){
                 Configuration config=new Configuration(base.getResources().getConfiguration());config.fontScale=scale;Context context=base.createConfigurationContext(config);
-                for(String caption:new String[]{"Все книги","Все типы","Художественная литература"}){
+                for(String caption:new String[]{"Все книги","Все тематики","Художественная литература"}){
                     Button button=Ui.button(context,caption,()->{});button.setTextSize(14);button.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
                     for(boolean active:new boolean[]{false,true,false}){
                         Ui.filterStyle(button,active);

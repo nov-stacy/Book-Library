@@ -14,6 +14,7 @@ final class LibraryExport implements AutoCloseable {
     private final List<BookType> types;
     private final Map<Integer,Integer> challenges;
     private final List<BookSeries> series;
+    private final ReadingMapCatalog readingMaps;
     private final File directory;
 
     private LibraryExport(LibraryStore store, File cache, boolean full) throws IOException {
@@ -22,6 +23,7 @@ final class LibraryExport implements AutoCloseable {
         types = full ? store.bookTypes() : Collections.emptyList();
         challenges = full ? store.readingChallenges() : Collections.emptyMap();
         series = full ? store.bookSeries() : Collections.emptyList();
+        readingMaps = full ? store.readingMaps() : ReadingMapCatalog.empty();
         directory = full ? new File(cache, "export-" + UUID.randomUUID()) : null;
         if (directory == null) return;
         if (!directory.mkdirs()) throw new IOException("Cannot stage library export");
@@ -74,7 +76,7 @@ final class LibraryExport implements AutoCloseable {
 
     void write(OutputStream out, boolean full) throws IOException {
         if (full) LibraryBackup.write(out, books, id -> new File(directory, id + ".jpg"),
-            collections, types, challenges, series);
+            collections, types, challenges, series, readingMaps);
         else Csv.write(new OutputStreamWriter(out, StandardCharsets.UTF_8), books);
     }
 

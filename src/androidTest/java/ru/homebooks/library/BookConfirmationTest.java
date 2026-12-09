@@ -56,8 +56,8 @@ public class BookConfirmationTest {
         try{
             AddBookActivity a=found();String id=(String)get(a,"isbn");String isbn="9785171605292";
             app.store.saveWithCollections(new Book(id,isbn,"Моя книга","Автор",42,ReadingStatus.READ,BookLocation.PARENTS,"2025-03-12"),Collections.singletonList(group));
-            instrumentation.runOnMainSync(()->invoke(a,"openIsbn",new Class[]{String.class},isbn));settle();
-            assertEquals(id,get(a,"isbn"));assertTrue((Boolean)get(a,"duplicateCoverOffer"));
+            instrumentation.runOnMainSync(()->{set(a,"lookupEntry",false);invoke(a,"openIsbn",new Class[]{String.class},id);});settle();
+            assertEquals(id,get(a,"isbn"));click(a,"Редактировать");
             instrumentation.runOnMainSync(()->invoke(a,"saveScannedCover",new Class[]{String.class,byte[].class},id,jpeg(Color.BLUE)));settle();assertFalse(app.store.cover(id).exists());
             click(a,"Сохранить книгу");Book saved=app.store.find(id);assertEquals("Моя книга",saved.title);assertEquals(ReadingStatus.READ,saved.status);assertEquals(BookLocation.PARENTS,saved.location);assertEquals("2025-03-12",saved.readOn);assertTrue(app.store.cover(id).exists());
             for(BookCollection c:app.store.collections())if(c.id==group)assertTrue(c.isbns.contains(id));

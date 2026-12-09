@@ -42,7 +42,7 @@ public class LibrarySelectionUiTest {
     }
     private static void click(String label){Button button=button(topWindow(),label);assertNotNull("Missing action: "+label,button);assertTrue(button.performClick());}
     private static void choose(String label){
-        ListView list=find(topWindow(),ListView.class);assertNotNull(list);ListAdapter adapter=list.getAdapter();
+        ListView list=find(topWindow(),ListView.class);if(list==null){BookFilterTestUi.choose(label);return;}ListAdapter adapter=list.getAdapter();
         for(int i=0;i<adapter.getCount();i++){
             Object item=adapter.getItem(i);String title=item instanceof BookType?((BookType)item).name:item instanceof SelectionList.Item?((SelectionList.Item)item).title:item.toString();
             if(label.equals(title)){assertTrue(list.performItemClick(null,i,adapter.getItemId(i)));return;}
@@ -74,12 +74,15 @@ public class LibrarySelectionUiTest {
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(new Intent(app,MainActivity.class))){
             scenario.onActivity(activity->((EditText)field(activity,"search")).setText(prefix));
             Set<String> all=new HashSet<>(Arrays.asList(first.id,second.id,untyped.id));awaitVisible(scenario,all);
-            scenario.onActivity(activity->{((Button)field(activity,"typeFilterButton")).performClick();choose(prefix+" One");click("Отмена");});awaitVisible(scenario,all);
-            scenario.onActivity(activity->{((Button)field(activity,"typeFilterButton")).performClick();choose(prefix+" One");choose(prefix+" Two");click("Применить");});
+            scenario.onActivity(activity->{BookFilterTestUi.open(activity);BookFilterTestUi.section("Тематики");choose(prefix+" One");click("Отмена");});awaitVisible(scenario,all);
+            scenario.onActivity(activity->{BookFilterTestUi.open(activity);BookFilterTestUi.section("Тематики");choose(prefix+" One");choose(prefix+" Two");});
+            BookFilterTestUi.apply(InstrumentationRegistry.getInstrumentation(),app);
             Set<String> typed=new HashSet<>(Arrays.asList(first.id,second.id));awaitVisible(scenario,typed);scenario.recreate();awaitVisible(scenario,typed);
-            scenario.onActivity(activity->{((Button)field(activity,"typeFilterButton")).performClick();choose(prefix+" Two");choose("Без типа");click("Применить");});
+            scenario.onActivity(activity->{BookFilterTestUi.open(activity);BookFilterTestUi.section("Тематики");choose(prefix+" Two");choose("Без тематики");});
+            BookFilterTestUi.apply(InstrumentationRegistry.getInstrumentation(),app);
             awaitVisible(scenario,new HashSet<>(Arrays.asList(first.id,untyped.id)));
-            scenario.onActivity(activity->{((Button)field(activity,"typeFilterButton")).performClick();choose("Все типы");click("Применить");});awaitVisible(scenario,all);
+            scenario.onActivity(activity->{BookFilterTestUi.open(activity);BookFilterTestUi.section("Тематики");choose("Все тематики");});
+            BookFilterTestUi.apply(InstrumentationRegistry.getInstrumentation(),app);awaitVisible(scenario,all);
         }finally{app.io.submit(()->{app.store.delete(Arrays.asList(first.id,second.id,untyped.id));app.store.deleteBookType(types[0]);app.store.deleteBookType(types[1]);}).get();}
     }
     @Test public void selectedBooksMoveToOneCollectionAndCanChangeTypeTogether()throws Exception{
@@ -95,8 +98,8 @@ public class LibrarySelectionUiTest {
             app.io.submit(()->{assertFalse(app.store.collectionIsbns(groups[0]).contains(first.id));assertTrue(app.store.collectionIsbns(groups[1]).containsAll(Arrays.asList(first.id,second.id)));}).get();
             long type=app.io.submit(()->app.store.bookTypes().get(0).id).get();
             app.io.submit(()->{app.store.setBookType(first.id,type);app.store.setBookType(second.id,type);}).get();
-            scenario.onActivity(activity->{((Button)field(activity,"selectButton")).performClick();toggle(activity,first.id);toggle(activity,second.id);((Button)field(activity,"primaryAction")).performClick();click("Изменить тип");});
-            awaitButton(scenario,"Сохранить");scenario.onActivity(activity->{choose("Без типа");click("Сохранить");});
+            scenario.onActivity(activity->{((Button)field(activity,"selectButton")).performClick();toggle(activity,first.id);toggle(activity,second.id);((Button)field(activity,"primaryAction")).performClick();click("Изменить тематику");});
+            awaitButton(scenario,"Сохранить");scenario.onActivity(activity->{choose("Без тематики");click("Сохранить");});
             complete.set(false);until=System.currentTimeMillis()+5000;
             while(System.currentTimeMillis()<until){scenario.onActivity(activity->complete.set(!(Boolean)field(activity,"selecting")));if(complete.get())break;Thread.sleep(20);}
             assertTrue("Bulk type change did not finish",complete.get());

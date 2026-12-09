@@ -72,7 +72,7 @@ final class LibraryUiCache {
     void challenges(Map<Integer,Integer> value){challenges=Collections.unmodifiableMap(new LinkedHashMap<>(value));}
     private static <T> List<T> immutableList(List<T> value){return Collections.unmodifiableList(new ArrayList<>(value));}
 
-    static long booksVersion(Collection<Book> items){long value=1;for(Book b:items)value=mix(value,b.id,b.isbn,b.title,b.author,b.addedAt,b.status.id,b.location.id,b.readOn);return value;}
+    static long booksVersion(Collection<Book> items){long value=1;for(Book b:items)value=mix(value,b.id,b.isbn,b.issn,b.title,b.author,b.addedAt,b.status.id,b.location.id,b.readOn,b.kind.id);return value;}
     static long collectionsVersion(Collection<BookCollection> items){long value=1;for(BookCollection item:items){value=mix(value,item.id,item.name);for(String id:item.isbns)value=mix(value,id);}return value;}
     static long typesVersion(Collection<BookType> items){long value=1;for(BookType item:items){value=mix(value,item.id,item.name,item.icon,item.color);for(String id:item.bookIds)value=mix(value,id);}return value;}
     static long seriesVersion(Collection<BookSeries> items){long value=1;for(BookSeries item:items){value=mix(value,item.id,item.name,item.kind,item.totalParts==null?-1:item.totalParts);for(BookSeries.Member member:item.members)value=mix(value,member.bookId,member.position,member.issueNumber,member.issueDate);}return value;}

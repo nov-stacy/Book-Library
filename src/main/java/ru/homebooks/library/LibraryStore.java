@@ -10,15 +10,17 @@ import java.util.*;
 public final class LibraryStore extends SQLiteOpenHelper {
     private final File covers;
     private final CoverJournal coverJournal;
+    private final Context context;
     public LibraryStore(Context context) { this(context, "library.db"); }
     LibraryStore(Context context, String databaseName) {
-        super(context, databaseName, null, 13);
+        super(context, databaseName, null, 16);
+        this.context=context.getApplicationContext();
         covers = new File(context.getFilesDir(), "covers");
         coverJournal = new CoverJournal(new File(context.getFilesDir(), "cover-journal/" + databaseName));
     }
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE books (isbn TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, added_at INTEGER NOT NULL, reading_status INTEGER NOT NULL DEFAULT 0, location INTEGER NOT NULL DEFAULT 0, read_on TEXT NOT NULL DEFAULT '', isbn_value TEXT NOT NULL DEFAULT '')");
+        db.execSQL("CREATE TABLE books (isbn TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, added_at INTEGER NOT NULL, reading_status INTEGER NOT NULL DEFAULT 0, location INTEGER NOT NULL DEFAULT 0, read_on TEXT NOT NULL DEFAULT '', isbn_value TEXT NOT NULL DEFAULT '', publication_kind INTEGER NOT NULL DEFAULT 0 CHECK(publication_kind BETWEEN 0 AND 4), issn TEXT NOT NULL DEFAULT '')");
         createCollections(db);
         migrateSingleCollection(db);
         createBookTypes(db);
@@ -27,6 +29,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
         protectIsbn(db);
         CoverJournal.createTable(db);
         addCollectionOrder(db);
+        ReadingMapStorage.createAndSeed(db,context);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
         if(from<2)db.execSQL("ALTER TABLE books ADD COLUMN reading_status INTEGER NOT NULL DEFAULT 0");
@@ -41,11 +44,31 @@ public final class LibraryStore extends SQLiteOpenHelper {
         if(from<11)protectIsbn(db);
         if(from<12)CoverJournal.createTable(db);
         if(from<13){addCollectionOrder(db);clearPlaceholderAuthors(db);}
-        if(to>13)throw new IllegalStateException("Migration required: " + from + " → " + to);
+        if(from<14)db.execSQL("ALTER TABLE books ADD COLUMN publication_kind INTEGER NOT NULL DEFAULT 0 CHECK(publication_kind BETWEEN 0 AND 4)");
+        if(from<15)ReadingMapStorage.createAndSeed(db,context);
+        if(from<16)db.execSQL("ALTER TABLE books ADD COLUMN issn TEXT NOT NULL DEFAULT ''");
+        if(to>16)throw new IllegalStateException("Migration required: " + from + " → " + to);
     }
     @Override public void onOpen(SQLiteDatabase db) {
         super.onOpen(db);
         recoverCovers(db);
+    }
+    ReadingMapCatalog readingMaps(){
+        SQLiteDatabase db=getReadableDatabase();db.beginTransaction();
+        try{ReadingMapCatalog catalog=ReadingMapStorage.read(db);db.setTransactionSuccessful();return catalog;}
+        finally{db.endTransaction();}
+    }
+    Map<String,Integer> readingMapReadCounts(){
+        Map<String,Integer> result=new HashMap<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT n.map_id,COUNT(DISTINCT n.book_id) FROM reading_map_node_books n JOIN books b ON b.isbn=n.book_id WHERE b.reading_status=? GROUP BY n.map_id",new String[]{Integer.toString(ReadingStatus.READ.id)})){
+            while(c.moveToNext())result.put(c.getString(0),c.getInt(1));
+        }
+        return result;
+    }
+    void replaceReadingMaps(ReadingMapCatalog catalog){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{ReadingMapStorage.replace(db,catalog);db.setTransactionSuccessful();}
+        finally{db.endTransaction();}
     }
     private void protectIsbn(SQLiteDatabase db){
         // Triggers preserve legacy duplicates while preventing any new conflicting ISBN assignment.
@@ -221,7 +244,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
     private static String[] collectionArgs(long id){return new String[]{Long.toString(id),Long.toString(id)};}
     public List<Book> collectionBooks(long id){
         List<Book> result=new ArrayList<>();
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value FROM books WHERE isbn IN ("+COLLECTION_MEMBERS+") ORDER BY added_at DESC,isbn",collectionArgs(id))){while(c.moveToNext())result.add(read(c));}
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value,publication_kind,issn FROM books WHERE isbn IN ("+COLLECTION_MEMBERS+") ORDER BY added_at DESC,isbn",collectionArgs(id))){while(c.moveToNext())result.add(read(c));}
         return result;
     }
     public Map<String,String> collectionLabelsForCollection(long id){
@@ -284,7 +307,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
     public void updateBookType(long id,String name,String icon,int color){
         name=validBookTypeName(name);if(!BookType.validIcon(icon))throw new IllegalArgumentException("Неизвестная иконка");
         ContentValues values=new ContentValues();values.put("name",name);values.put("name_key",name.toLowerCase(Locale.ROOT));values.put("icon",icon);values.put("color",BookType.opaque(color));
-        if(getWritableDatabase().update("book_types",values,"id=?",new String[]{Long.toString(id)})!=1)throw new IllegalStateException("Тип удалён");
+        if(getWritableDatabase().update("book_types",values,"id=?",new String[]{Long.toString(id)})!=1)throw new IllegalStateException("Тематика удалена");
     }
     public void deleteBookType(long id){getWritableDatabase().delete("book_types","id=?",new String[]{Long.toString(id)});}
     public List<BookType> bookTypes(){
@@ -319,7 +342,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
     }
     public void setBookTypeBooks(long typeId,Collection<String> bookIds){
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
-            if(bookType(typeId)==null)throw new IllegalStateException("Тип удалён");
+            if(bookType(typeId)==null)throw new IllegalStateException("Тематика удалена");
             db.delete("book_type_books","type_id=?",new String[]{Long.toString(typeId)});
             for(String isbn:new LinkedHashSet<>(bookIds)){db.delete("book_type_books","isbn=?",new String[]{isbn});ContentValues values=new ContentValues();values.put("type_id",typeId);values.put("isbn",isbn);db.insertOrThrow("book_type_books",null,values);}
             db.setTransactionSuccessful();
@@ -354,21 +377,29 @@ public final class LibraryStore extends SQLiteOpenHelper {
     private void mergeBookSeries(BookSeries incoming,Set<String> preserve){BookSeries target=null;for(BookSeries current:bookSeries())if(current.name.equalsIgnoreCase(incoming.name)){target=current;break;}if(target==null){long id=createBookSeries(incoming.name,incoming.kind,incoming.totalParts);target=bookSeries(id);}if(target==null||target.kind!=incoming.kind)return;for(BookSeries.Member member:incoming.members)if(!preserve.contains(member.bookId)&&find(member.bookId)!=null)setBookSeries(member.bookId,target.id,member.position,member.issueNumber,member.issueDate);}
     public List<Book> all() {
         List<Book> books = new ArrayList<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value FROM books ORDER BY added_at DESC, isbn", null)) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value,publication_kind,issn FROM books ORDER BY added_at DESC, isbn", null)) {
             while (c.moveToNext()) books.add(read(c));
         }
         return books;
     }
+    public Map<BookKind,Integer> bookKindCounts(){
+        Map<BookKind,Integer> counts=new EnumMap<>(BookKind.class);
+        for(BookKind kind:BookKind.values())counts.put(kind,0);
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT publication_kind,COUNT(*) FROM books GROUP BY publication_kind",null)){
+            while(c.moveToNext())counts.put(BookKind.fromId(c.getInt(0)),c.getInt(1));
+        }
+        return counts;
+    }
     public Book find(String isbn) {
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value FROM books WHERE isbn=?", new String[]{isbn})) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value,publication_kind,issn FROM books WHERE isbn=?", new String[]{isbn})) {
             return c.moveToFirst() ? read(c) : null;
         }
     }
     // The legacy SQLite column "isbn" stores the stable key: ISBN or local UUID.
-    private Book read(Cursor c) { return new Book(c.getString(0),c.getString(7), c.getString(1), c.getString(2), c.getLong(3), ReadingStatus.fromId(c.getInt(4)),BookLocation.fromId(c.getInt(5)),c.getString(6)); }
+    private Book read(Cursor c) { return new Book(c.getString(0),c.getString(7), c.getString(1), c.getString(2), c.getLong(3), ReadingStatus.fromId(c.getInt(4)),BookLocation.fromId(c.getInt(5)),c.getString(6),BookKind.fromId(c.getInt(8)),c.getString(9)); }
     public Book findByIsbn(String isbn){
         if(Isbn.normalize(isbn)==null)return null;
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value FROM books WHERE isbn_value=? ORDER BY added_at LIMIT 1",new String[]{Isbn.normalize(isbn)})){return c.moveToFirst()?read(c):null;}
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT isbn,title,author,added_at,reading_status,location,read_on,isbn_value,publication_kind,issn FROM books WHERE isbn_value=? ORDER BY added_at LIMIT 1",new String[]{Isbn.normalize(isbn)})){return c.moveToFirst()?read(c):null;}
     }
     public File cover(String isbn) {
         if (!Book.validId(isbn)) throw new IllegalArgumentException("Invalid ISBN");
@@ -379,7 +410,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
     private void save(Book book,boolean editing) {
         if (!Book.validId(book.id) || (!book.isbn.isEmpty()&&!book.isbn.equals(Isbn.normalize(book.isbn))) || book.title.trim().isEmpty()) throw new IllegalArgumentException("Invalid book");
         ContentValues values = new ContentValues();
-        if(editing){values.put("read_on",book.readOn);values.put("location",book.location.id);values.put("isbn_value",book.isbn);}
+        if(editing){values.put("issn",book.issn);values.put("publication_kind",book.kind.id);values.put("read_on",book.readOn);values.put("location",book.location.id);values.put("isbn_value",book.isbn);}
         values.put("title", book.title.trim()); values.put("author", withoutPlaceholderAuthor(book.author));
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
@@ -387,7 +418,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
             Book previous=find(book.id);
             if(previous==null||(editing&&!previous.isbn.equals(book.isbn)))requireAvailableIsbn(book);
             if (db.update("books", values, "isbn=?", new String[]{book.id}) == 0) {
-                values.put("isbn_value",book.isbn);values.put("read_on",book.readOn);values.put("isbn", book.id); values.put("added_at", book.addedAt);values.put("reading_status",book.status.id);values.put("location",book.location.id);
+                values.put("issn",book.issn);values.put("publication_kind",book.kind.id);values.put("isbn_value",book.isbn);values.put("read_on",book.readOn);values.put("isbn", book.id); values.put("added_at", book.addedAt);values.put("reading_status",book.status.id);values.put("location",book.location.id);
                 db.insertOrThrow("books", null, values);
             }
             db.setTransactionSuccessful();
@@ -430,7 +461,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
     }
     public int restoreMissing(LibraryBackup.Archive archive,RestoreProgress progress) throws IOException {
         SQLiteDatabase db=getWritableDatabase();List<File> written=new ArrayList<>();int added=0;boolean committed=false,successful=false;
-        int done=0,total=archive.books.size()+archive.collections.size()+archive.bookTypes.size()+archive.series.size()+archive.readingChallenges.size()+1;
+        int done=0,total=archive.books.size()+archive.collections.size()+archive.bookTypes.size()+archive.series.size()+archive.readingChallenges.size()+(archive.readingMaps.routes.isEmpty()?0:1)+1;
         progress.update(0,total,"Книги: 0 из "+archive.books.size());
         db.beginTransaction();
         try {
@@ -440,6 +471,7 @@ public final class LibraryStore extends SQLiteOpenHelper {
                     requireAvailableIsbn(book);
                     ContentValues extra=new ContentValues();extra.put("isbn_value",book.isbn);db.update("books",extra,"isbn=?",new String[]{book.id});
                 }
+                fillMissingIssn(book,existing);
                 if(existing==null){
                 File source=archive.cover(book.id),target=cover(book.id);
                 if(source.isFile()&&!target.exists()){
@@ -458,11 +490,15 @@ public final class LibraryStore extends SQLiteOpenHelper {
                 progress.update(++done,total,"Коллекции: "+groupsDone+" из "+archive.collections.size());
             }
             int typesDone=0;
-            for(BookType type:archive.bookTypes){mergeBookTypes(Collections.singletonList(type),preserveTypes);typesDone++;progress.update(++done,total,"Типы: "+typesDone+" из "+archive.bookTypes.size());}
+            for(BookType type:archive.bookTypes){mergeBookTypes(Collections.singletonList(type),preserveTypes);typesDone++;progress.update(++done,total,"Тематики: "+typesDone+" из "+archive.bookTypes.size());}
             int seriesDone=0;
             for(BookSeries item:archive.series){mergeBookSeries(item,preserveSeries);seriesDone++;progress.update(++done,total,"Серии: "+seriesDone+" из "+archive.series.size());}
             int goalsDone=0;
             for(Map.Entry<Integer,Integer> challenge:archive.readingChallenges.entrySet()){if(readingChallenge(challenge.getKey())==null)setReadingChallenge(challenge.getKey(),challenge.getValue());goalsDone++;progress.update(++done,total,"Цели чтения: "+goalsDone+" из "+archive.readingChallenges.size());}
+            if(!archive.readingMaps.routes.isEmpty()){
+                ReadingMapStorage.merge(db,archive.readingMaps);
+                progress.update(++done,total,"Карты чтения восстановлены");
+            }
             db.execSQL("INSERT OR IGNORE INTO collection_books (collection_id,isbn,sort_order) SELECT collection_id,isbn,sort_order FROM collection_choices WHERE isbn IN (SELECT isbn FROM collection_choices GROUP BY isbn HAVING COUNT(*)=1)");
             db.execSQL("DELETE FROM collection_choices WHERE isbn IN (SELECT isbn FROM collection_books)");
             progress.update(done,total,"Завершаем сохранение…");
@@ -476,8 +512,14 @@ public final class LibraryStore extends SQLiteOpenHelper {
     }
     public int importMissing(List<Book> books) {
         SQLiteDatabase db=getWritableDatabase();int added=0;db.beginTransaction();
-        try{for(Book book:books)if(find(book.id)==null){save(book);added++;}db.setTransactionSuccessful();}
+        try{for(Book book:books){Book existing=find(book.id);if(existing==null){save(book);added++;}else fillMissingIssn(book,existing);}db.setTransactionSuccessful();}
         finally{db.endTransaction();}return added;
+    }
+    private void fillMissingIssn(Book incoming,Book existing){
+        if(existing!=null&&existing.issn.isEmpty()&&!incoming.issn.isEmpty()){
+            ContentValues values=new ContentValues();values.put("issn",incoming.issn);
+            getWritableDatabase().update("books",values,"isbn=?",new String[]{existing.id});
+        }
     }
     /** A durable file journal also covers process death between JPEG replacement and SQLite commit. */
     void saveCard(String id, File pendingCover, Runnable saveMetadata) throws IOException {

@@ -14,6 +14,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ReadActivity" android:exported="false" />
+        <activity android:name=".ReadingMapsActivity" android:exported="false" />
         <activity android:name=".ReadingStatsActivity" android:exported="false" />
         <activity android:name=".SeriesActivity" android:exported="false" />
         <activity android:name=".SeriesDetailActivity" android:exported="false" />
@@ -21,6 +22,7 @@
         <activity android:name=".CollectionsActivity" android:exported="false" />
         <activity android:name=".CollectionEditorActivity" android:exported="false" />
         <activity android:name=".BookTypesActivity" android:exported="false" />
+        <activity android:name=".BookKindsActivity" android:exported="false" />
         <activity android:name=".BookTypeEditorActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".CoverEditActivity" android:exported="false" />

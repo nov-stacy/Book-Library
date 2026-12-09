@@ -31,11 +31,18 @@ public final class ScanActivity extends ComponentActivity {
     private ImageAnalysis boundFrames;
     private Camera camera;
     private boolean torch;
+    private boolean viewingCard;
+    private final ActivityResultLauncher<Intent> bookCard = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        viewingCard=false;
+        delivered.set(false);
+    });
     private final ActivityResultLauncher<String> permission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-        if (granted) startCamera(); else showMessage("Нет доступа к камере. Разрешите его в настройках телефона или введите ISBN вручную в окне добавления книги.");
+        if (granted) startCamera(); else showMessage("Нет доступа к камере. Разрешите его в настройках телефона или введите "+identifierLabel()+" вручную в карточке.");
     });
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        viewingCard=state!=null&&state.getBoolean("viewingCard");
+        delivered.set(viewingCard);
         LinearLayout root = Ui.column(this); root.setBackgroundColor(Ui.PAPER); setContentView(root); Ui.insets(root);
         root.addView(Ui.toolbar(this,"Сканирование",this::finish));
         LinearLayout header = Ui.column(this); header.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
@@ -44,7 +51,12 @@ public final class ScanActivity extends ComponentActivity {
         if (savedTitle != null && !savedTitle.isEmpty()) {
             Ui.gap(header, 12);
             header.addView(new BookNotice(this, getIntent().getStringExtra("skipIsbn"), savedTitle,
-                getIntent().getBooleanExtra("alreadySaved", false), true));
+                getIntent().getBooleanExtra("alreadySaved", false), true, id -> {
+                    if(delivered.compareAndSet(false,true)){
+                        viewingCard=true;
+                        bookCard.launch(new Intent(this,AddBookActivity.class).putExtra("isbn",id));
+                    }
+                }));
         }
         root.addView(header);
         preview = new PreviewView(this);preview.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
@@ -58,6 +70,27 @@ public final class ScanActivity extends ComponentActivity {
         else permission.launch(Manifest.permission.CAMERA);
     }
     private void showMessage(String text){message.setText(text);message.setVisibility(View.VISIBLE);}
+    private String identifierLabel(){
+        String type=getIntent().getStringExtra("identifierType");
+        return "isbn".equals(type)?"ISBN":"issn".equals(type)?"ISSN":"ISBN или ISSN";
+    }
+    private boolean deliverBarcode(String raw){
+        String type=getIntent().getStringExtra("identifierType");
+        String isbn="issn".equals(type)?null:Isbn.normalize(raw);
+        String issn="isbn".equals(type)?null:Issn.fromEan13(raw);
+        Intent result;
+        if(isbn!=null){
+            if(isbn.equals(getIntent().getStringExtra("skipIsbn")))return false;
+            result=new Intent().putExtra("isbn",isbn);
+        }else if(issn!=null)result=new Intent().putExtra("issn",issn);
+        else return false;
+        if(isDestroyed()||isFinishing()||!delivered.compareAndSet(false,true))return false;
+        setResult(RESULT_OK,result);finish();return true;
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putBoolean("viewingCard",viewingCard);
+        super.onSaveInstanceState(state);
+    }
     @androidx.annotation.OptIn(markerClass = ExperimentalGetImage.class)
     private void startCamera() {
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
@@ -73,13 +106,10 @@ public final class ScanActivity extends ComponentActivity {
                         scanner.process(InputImage.fromMediaImage(frame.getImage(), frame.getImageInfo().getRotationDegrees()))
                             .addOnSuccessListener(codes -> {
                                 for (Barcode code : codes) {
-                                    String isbn = Isbn.normalize(code.getRawValue());
-                                    if (isbn != null && !isbn.equals(getIntent().getStringExtra("skipIsbn")) && !isDestroyed() && !isFinishing() && delivered.compareAndSet(false, true)) {
-                                        setResult(RESULT_OK, new Intent().putExtra("isbn", isbn)); finish(); break;
-                                    }
+                                    if(deliverBarcode(code.getRawValue()))break;
                                 }
                             })
-                            .addOnFailureListener(e -> {if(!isDestroyed()&&!isFinishing())showMessage("Не удалось распознать штрихкод. Попробуйте ещё раз или введите ISBN вручную.");})
+                            .addOnFailureListener(e -> {if(!isDestroyed()&&!isFinishing())showMessage("Не удалось распознать штрихкод. Попробуйте ещё раз или введите "+identifierLabel()+" вручную.");})
                             .addOnCompleteListener(task -> frame.close());
                     } catch (RuntimeException e) { frame.close(); }
                 });
@@ -93,7 +123,7 @@ public final class ScanActivity extends ComponentActivity {
                     }
                     return true;
                 });
-            } catch (Exception e) { showMessage("Не удалось открыть камеру. Можно вернуться и ввести ISBN вручную."); }
+            } catch (Exception e) { showMessage("Не удалось открыть камеру. Можно вернуться и ввести "+identifierLabel()+" вручную."); }
         }, ContextCompat.getMainExecutor(this));
     }
     private void releaseCamera(){

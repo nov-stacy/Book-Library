@@ -1,0 +1,2205 @@
+{
+  "maps": [
+    {
+      "map_id": "it-01",
+      "title": "Языки и основы программирования",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b45",
+          "book_refs": [
+            {
+              "book_id": "9785699545742"
+            }
+          ]
+        },
+        {
+          "node_id": "b38",
+          "book_refs": [
+            {
+              "book_id": "local-be67d8b0-1624-52f1-89f1-a12497997584"
+            }
+          ]
+        },
+        {
+          "node_id": "b52",
+          "book_refs": [
+            {
+              "book_id": "9785446143887"
+            }
+          ]
+        },
+        {
+          "node_id": "b47",
+          "book_refs": [
+            {
+              "book_id": "9785845919656"
+            }
+          ]
+        },
+        {
+          "node_id": "b50",
+          "book_refs": [
+            {
+              "book_id": "9785845920508"
+            }
+          ]
+        },
+        {
+          "node_id": "b58",
+          "book_refs": [
+            {
+              "book_id": "local-10281e80-fa35-587f-b7b4-288fc1e79c53"
+            }
+          ]
+        },
+        {
+          "node_id": "b61",
+          "book_refs": [
+            {
+              "book_id": "9785446142675"
+            }
+          ]
+        },
+        {
+          "node_id": "b53",
+          "book_refs": [
+            {
+              "book_id": "9785446122875"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b47"
+        },
+        {
+          "from_node_id": "b45",
+          "to_node_id": "b50"
+        },
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b58"
+        },
+        {
+          "from_node_id": "b45",
+          "to_node_id": "b58"
+        },
+        {
+          "from_node_id": "b38",
+          "to_node_id": "b58"
+        },
+        {
+          "from_node_id": "b52",
+          "to_node_id": "b58"
+        },
+        {
+          "from_node_id": "b58",
+          "to_node_id": "b61"
+        },
+        {
+          "from_node_id": "b61",
+          "to_node_id": "b53"
+        }
+      ]
+    },
+    {
+      "map_id": "it-02",
+      "title": "Качество и проектирование кода",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b45",
+          "book_refs": [
+            {
+              "book_id": "9785699545742"
+            }
+          ]
+        },
+        {
+          "node_id": "b69",
+          "book_refs": [
+            {
+              "book_id": "9785446118878"
+            }
+          ]
+        },
+        {
+          "node_id": "b44",
+          "book_refs": [
+            {
+              "book_id": "9786010845756"
+            }
+          ]
+        },
+        {
+          "node_id": "b54",
+          "book_refs": [
+            {
+              "book_id": "9785446118199"
+            }
+          ]
+        },
+        {
+          "node_id": "b64",
+          "book_refs": [
+            {
+              "book_id": "9785446123735"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b44"
+        },
+        {
+          "from_node_id": "b45",
+          "to_node_id": "b54"
+        },
+        {
+          "from_node_id": "b44",
+          "to_node_id": "b54"
+        },
+        {
+          "from_node_id": "b69",
+          "to_node_id": "b64"
+        }
+      ]
+    },
+    {
+      "map_id": "it-03",
+      "title": "Веб-разработка на Python",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b42",
+          "book_refs": [
+            {
+              "book_id": "9785845919373"
+            }
+          ]
+        },
+        {
+          "node_id": "b36",
+          "book_refs": [
+            {
+              "book_id": "local-00b3c884-acd9-5d47-ba11-d3f1ec82b2b7"
+            }
+          ]
+        },
+        {
+          "node_id": "b39",
+          "book_refs": [
+            {
+              "book_id": "9785845920812"
+            }
+          ]
+        },
+        {
+          "node_id": "b67",
+          "book_refs": [
+            {
+              "book_id": "9785446144051"
+            }
+          ]
+        },
+        {
+          "node_id": "b62",
+          "book_refs": [
+            {
+              "book_id": "9785446142200"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b36"
+        },
+        {
+          "from_node_id": "b42",
+          "to_node_id": "b39"
+        },
+        {
+          "from_node_id": "b36",
+          "to_node_id": "b67"
+        },
+        {
+          "from_node_id": "b36",
+          "to_node_id": "b62"
+        },
+        {
+          "from_node_id": "b39",
+          "to_node_id": "b62"
+        }
+      ]
+    },
+    {
+      "map_id": "it-04",
+      "title": "Архитектура и развитие приложений",
+      "nodes": [
+        {
+          "node_id": "b67",
+          "book_refs": [
+            {
+              "book_id": "9785446144051"
+            }
+          ]
+        },
+        {
+          "node_id": "b48",
+          "book_refs": [
+            {
+              "book_id": "9786010835146"
+            }
+          ]
+        },
+        {
+          "node_id": "b40",
+          "book_refs": [
+            {
+              "book_id": "9785446118168"
+            }
+          ]
+        },
+        {
+          "node_id": "b59",
+          "book_refs": [
+            {
+              "book_id": "9785446123063"
+            }
+          ]
+        },
+        {
+          "node_id": "b60",
+          "book_refs": [
+            {
+              "book_id": "9785446123728"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b67",
+          "to_node_id": "b48"
+        },
+        {
+          "from_node_id": "b48",
+          "to_node_id": "b40"
+        },
+        {
+          "from_node_id": "b48",
+          "to_node_id": "b59"
+        },
+        {
+          "from_node_id": "b48",
+          "to_node_id": "b60"
+        }
+      ]
+    },
+    {
+      "map_id": "it-05",
+      "title": "Машинное обучение и нейросети",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b29",
+          "book_refs": [
+            {
+              "book_id": "9786010843578"
+            }
+          ]
+        },
+        {
+          "node_id": "b65",
+          "book_refs": [
+            {
+              "book_id": "9785446119233"
+            }
+          ]
+        },
+        {
+          "node_id": "b53",
+          "book_refs": [
+            {
+              "book_id": "9785446122875"
+            }
+          ]
+        },
+        {
+          "node_id": "b19",
+          "book_refs": [
+            {
+              "book_id": "local-4e615646-97ea-55cb-b30a-8493d762f3ff"
+            }
+          ]
+        },
+        {
+          "node_id": "b68",
+          "book_refs": [
+            {
+              "book_id": "9785446129249"
+            }
+          ]
+        },
+        {
+          "node_id": "b25",
+          "book_refs": [
+            {
+              "book_id": "local-d968f1a2-c9b8-5ce8-82b0-2d9003eb9f81"
+            }
+          ]
+        },
+        {
+          "node_id": "b66",
+          "book_refs": [
+            {
+              "book_id": "9785446113347"
+            }
+          ]
+        },
+        {
+          "node_id": "b18",
+          "book_refs": [
+            {
+              "book_id": "local-026e071e-400d-5797-97e9-b46e40c1240a"
+            }
+          ]
+        },
+        {
+          "node_id": "b22",
+          "book_refs": [
+            {
+              "book_id": "local-80e009eb-b953-5fa2-93d5-7b9e83c60b72"
+            }
+          ]
+        },
+        {
+          "node_id": "b21",
+          "book_refs": [
+            {
+              "book_id": "local-7ffffc14-9b56-58aa-9835-f880fa3985c5"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b65"
+        },
+        {
+          "from_node_id": "b29",
+          "to_node_id": "b53"
+        },
+        {
+          "from_node_id": "b65",
+          "to_node_id": "b19"
+        },
+        {
+          "from_node_id": "b65",
+          "to_node_id": "b68"
+        },
+        {
+          "from_node_id": "b19",
+          "to_node_id": "b25"
+        },
+        {
+          "from_node_id": "b25",
+          "to_node_id": "b66"
+        },
+        {
+          "from_node_id": "b53",
+          "to_node_id": "b66"
+        },
+        {
+          "from_node_id": "b66",
+          "to_node_id": "b18"
+        },
+        {
+          "from_node_id": "b66",
+          "to_node_id": "b22"
+        },
+        {
+          "from_node_id": "b66",
+          "to_node_id": "b21"
+        }
+      ]
+    },
+    {
+      "map_id": "it-06",
+      "title": "Прикладное машинное обучение",
+      "nodes": [
+        {
+          "node_id": "b19",
+          "book_refs": [
+            {
+              "book_id": "local-4e615646-97ea-55cb-b30a-8493d762f3ff"
+            }
+          ]
+        },
+        {
+          "node_id": "b26",
+          "book_refs": [
+            {
+              "book_id": "local-eabbb770-8903-537a-9790-8127a73b4875"
+            }
+          ]
+        },
+        {
+          "node_id": "b27",
+          "book_refs": [
+            {
+              "book_id": "local-ed03d48f-0270-5bfc-a567-86f731ee80df"
+            }
+          ]
+        },
+        {
+          "node_id": "b20",
+          "book_refs": [
+            {
+              "book_id": "local-7cedbcbc-a2ba-5c5d-aefc-4453b998f807"
+            }
+          ]
+        },
+        {
+          "node_id": "b23",
+          "book_refs": [
+            {
+              "book_id": "local-b5f4c2b8-bd58-5c2e-94c0-a5a6c86a31d6"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b19",
+          "to_node_id": "b26"
+        },
+        {
+          "from_node_id": "b26",
+          "to_node_id": "b23"
+        },
+        {
+          "from_node_id": "b19",
+          "to_node_id": "b27"
+        },
+        {
+          "from_node_id": "b19",
+          "to_node_id": "b20"
+        }
+      ]
+    },
+    {
+      "map_id": "it-07",
+      "title": "Обучение с подкреплением",
+      "nodes": [
+        {
+          "node_id": "b65",
+          "book_refs": [
+            {
+              "book_id": "9785446119233"
+            }
+          ]
+        },
+        {
+          "node_id": "b66",
+          "book_refs": [
+            {
+              "book_id": "9785446113347"
+            }
+          ]
+        },
+        {
+          "node_id": "b24",
+          "book_refs": [
+            {
+              "book_id": "local-c28e837f-b439-5f2b-8915-2f18e863a56f"
+            }
+          ]
+        },
+        {
+          "node_id": "b63",
+          "book_refs": [
+            {
+              "book_id": "9785446139446"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b65",
+          "to_node_id": "b24"
+        },
+        {
+          "from_node_id": "b24",
+          "to_node_id": "b63"
+        },
+        {
+          "from_node_id": "b66",
+          "to_node_id": "b63"
+        }
+      ]
+    },
+    {
+      "map_id": "it-08",
+      "title": "Устройство и обучение LLM",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b65",
+          "book_refs": [
+            {
+              "book_id": "9785446119233"
+            }
+          ]
+        },
+        {
+          "node_id": "b35",
+          "book_refs": [
+            {
+              "book_id": "9785042205835"
+            }
+          ]
+        },
+        {
+          "node_id": "b66",
+          "book_refs": [
+            {
+              "book_id": "9785446113347"
+            }
+          ]
+        },
+        {
+          "node_id": "b31",
+          "book_refs": [
+            {
+              "book_id": "9785446143252"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b35"
+        },
+        {
+          "from_node_id": "b65",
+          "to_node_id": "b35"
+        },
+        {
+          "from_node_id": "b65",
+          "to_node_id": "b66"
+        },
+        {
+          "from_node_id": "b35",
+          "to_node_id": "b31"
+        },
+        {
+          "from_node_id": "b66",
+          "to_node_id": "b31"
+        }
+      ]
+    },
+    {
+      "map_id": "it-09",
+      "title": "Приложения с LLM",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b33",
+          "book_refs": [
+            {
+              "book_id": "9786011290913"
+            }
+          ]
+        },
+        {
+          "node_id": "b30",
+          "book_refs": [
+            {
+              "book_id": "9786011231497"
+            }
+          ]
+        },
+        {
+          "node_id": "b28",
+          "book_refs": [
+            {
+              "book_id": "9785937004109"
+            }
+          ]
+        },
+        {
+          "node_id": "b34",
+          "book_refs": [
+            {
+              "book_id": "9785446145027"
+            }
+          ]
+        },
+        {
+          "node_id": "b32",
+          "book_refs": [
+            {
+              "book_id": "9785446144921"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b33"
+        },
+        {
+          "from_node_id": "b33",
+          "to_node_id": "b30"
+        },
+        {
+          "from_node_id": "b33",
+          "to_node_id": "b28"
+        },
+        {
+          "from_node_id": "b30",
+          "to_node_id": "b34"
+        },
+        {
+          "from_node_id": "b30",
+          "to_node_id": "b32"
+        }
+      ]
+    },
+    {
+      "map_id": "it-10",
+      "title": "Unity и C#",
+      "nodes": [
+        {
+          "node_id": "b16",
+          "book_refs": [
+            {
+              "book_id": "9785446129324"
+            }
+          ]
+        },
+        {
+          "node_id": "b55",
+          "book_refs": [
+            {
+              "book_id": "local-73d7fa21-b18f-555b-8e55-e7e29284d4b1"
+            }
+          ]
+        },
+        {
+          "node_id": "b10",
+          "book_refs": [
+            {
+              "book_id": "9785446122660"
+            }
+          ]
+        },
+        {
+          "node_id": "b13",
+          "book_refs": [
+            {
+              "book_id": "9785446107155"
+            }
+          ]
+        },
+        {
+          "node_id": "b14",
+          "book_refs": [
+            {
+              "book_id": "9786010847200"
+            }
+          ]
+        },
+        {
+          "node_id": "b15",
+          "book_refs": [
+            {
+              "book_id": "9785977519564"
+            }
+          ]
+        },
+        {
+          "node_id": "b17",
+          "book_refs": [
+            {
+              "book_id": "9786011239783"
+            }
+          ]
+        },
+        {
+          "node_id": "b57",
+          "book_refs": [
+            {
+              "book_id": "local-fb61e113-dbbc-563f-b178-62f4c9798339"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b16",
+          "to_node_id": "b10"
+        },
+        {
+          "from_node_id": "b55",
+          "to_node_id": "b13"
+        },
+        {
+          "from_node_id": "b10",
+          "to_node_id": "b14"
+        },
+        {
+          "from_node_id": "b13",
+          "to_node_id": "b15"
+        },
+        {
+          "from_node_id": "b14",
+          "to_node_id": "b17"
+        },
+        {
+          "from_node_id": "b15",
+          "to_node_id": "b17"
+        },
+        {
+          "from_node_id": "b10",
+          "to_node_id": "b57"
+        }
+      ]
+    },
+    {
+      "map_id": "it-11",
+      "title": "Unreal Engine и Blueprint",
+      "nodes": [
+        {
+          "node_id": "b56",
+          "book_refs": [
+            {
+              "book_id": "local-a303678e-b68c-5cc9-97b2-2dd74c15aeae"
+            }
+          ]
+        },
+        {
+          "node_id": "b11",
+          "book_refs": [
+            {
+              "book_id": "9786010847019"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b56",
+          "to_node_id": "b11"
+        }
+      ]
+    },
+    {
+      "map_id": "it-12",
+      "title": "Игры на Python, C++ и Ren’Py",
+      "nodes": [
+        {
+          "node_id": "b41",
+          "book_refs": [
+            {
+              "book_id": "9785446116393"
+            }
+          ]
+        },
+        {
+          "node_id": "b38",
+          "book_refs": [
+            {
+              "book_id": "local-be67d8b0-1624-52f1-89f1-a12497997584"
+            }
+          ]
+        },
+        {
+          "node_id": "b43",
+          "book_refs": [
+            {
+              "book_id": "9785171602543"
+            }
+          ]
+        },
+        {
+          "node_id": "b12",
+          "book_refs": [
+            {
+              "book_id": "9785907592506"
+            }
+          ]
+        },
+        {
+          "node_id": "b46",
+          "book_refs": [
+            {
+              "book_id": "9785446117918"
+            }
+          ]
+        },
+        {
+          "node_id": "b51",
+          "book_refs": [
+            {
+              "book_id": "9786011231510"
+            }
+          ]
+        },
+        {
+          "node_id": "b6",
+          "book_refs": [
+            {
+              "book_id": "9785041659417"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b43"
+        },
+        {
+          "from_node_id": "b41",
+          "to_node_id": "b12"
+        },
+        {
+          "from_node_id": "b38",
+          "to_node_id": "b46"
+        },
+        {
+          "from_node_id": "b38",
+          "to_node_id": "b51"
+        },
+        {
+          "from_node_id": "b12",
+          "to_node_id": "b6"
+        }
+      ]
+    },
+    {
+      "map_id": "it-13",
+      "title": "Геймдизайн и создание своей игры",
+      "nodes": [
+        {
+          "node_id": "b5",
+          "book_refs": [
+            {
+              "book_id": "9785041203535"
+            }
+          ]
+        },
+        {
+          "node_id": "b8",
+          "book_refs": [
+            {
+              "book_id": "9785041002916"
+            }
+          ]
+        },
+        {
+          "node_id": "b4",
+          "book_refs": [
+            {
+              "book_id": "9785171703059"
+            }
+          ]
+        },
+        {
+          "node_id": "b9",
+          "book_refs": [
+            {
+              "book_id": "9785042146466"
+            }
+          ]
+        },
+        {
+          "node_id": "b3",
+          "book_refs": [
+            {
+              "book_id": "9785041680756"
+            }
+          ]
+        },
+        {
+          "node_id": "b7",
+          "book_refs": [
+            {
+              "book_id": "9785041578220"
+            }
+          ]
+        },
+        {
+          "node_id": "b6",
+          "book_refs": [
+            {
+              "book_id": "9785041659417"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b5",
+          "to_node_id": "b8"
+        },
+        {
+          "from_node_id": "b8",
+          "to_node_id": "b4"
+        },
+        {
+          "from_node_id": "b8",
+          "to_node_id": "b9"
+        },
+        {
+          "from_node_id": "b4",
+          "to_node_id": "b3"
+        },
+        {
+          "from_node_id": "b9",
+          "to_node_id": "b7"
+        },
+        {
+          "from_node_id": "b9",
+          "to_node_id": "b6"
+        }
+      ]
+    },
+    {
+      "map_id": "it-14",
+      "title": "3D и анимация",
+      "nodes": [
+        {
+          "node_id": "b0",
+          "book_refs": [
+            {
+              "book_id": "local-151d275e-a59e-532b-8c62-15abe5929396"
+            }
+          ]
+        },
+        {
+          "node_id": "b1",
+          "book_refs": [
+            {
+              "book_id": "9785970608845"
+            }
+          ]
+        },
+        {
+          "node_id": "b2",
+          "book_refs": [
+            {
+              "book_id": "local-d85cc228-1115-5205-a05f-738fdcfaabe1"
+            }
+          ]
+        }
+      ],
+      "edges": []
+    },
+    {
+      "map_id": "it-15",
+      "title": "Arduino",
+      "nodes": [
+        {
+          "node_id": "b49",
+          "book_refs": [
+            {
+              "book_id": "9785425206312"
+            }
+          ]
+        },
+        {
+          "node_id": "b37",
+          "book_refs": [
+            {
+              "book_id": "local-b5d742a6-a844-5554-97cd-1318856e7df0"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from_node_id": "b49",
+          "to_node_id": "b37"
+        }
+      ]
+    }
+  ],
+  "books": {
+    "local-151d275e-a59e-532b-8c62-15abe5929396": {
+      "isbn": "local-151d275e-a59e-532b-8c62-15abe5929396",
+      "title": "Изучаем Blender: Практическое руководство по созданию анимированных 3D-персонажей",
+      "author": "Вильяр Оливер",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041797331",
+      "collection_id": 107,
+      "collection": "IT. 3D моделирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785970608845": {
+      "isbn": "9785970608845",
+      "title": "ZBrush для начинающих",
+      "author": "Рубен Альба, Мохамад Аттаран, Мэтт Ле Кесне",
+      "added_at": 1793103143027,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785970608845",
+      "collection_id": 107,
+      "collection": "IT. 3D моделирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-d85cc228-1115-5205-a05f-738fdcfaabe1": {
+      "isbn": "local-d85cc228-1115-5205-a05f-738fdcfaabe1",
+      "title": "Основы анимации в Spine 2D для начинающих. Как создавать крутые игры без гигантских бюджетов",
+      "author": "Лепешкина Анна",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041908119",
+      "collection_id": 108,
+      "collection": "IT. Анимация",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785041680756": {
+      "isbn": "9785041680756",
+      "title": "Основы создания успешных инди-игр от идеи до публикации. Советы начинающим разработчикам",
+      "author": "Влад Маргулец",
+      "added_at": 1793099793565,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041680756",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785171703059": {
+      "isbn": "9785171703059",
+      "title": "С нуля в геймдев. Как создавать игры и зарабатывать",
+      "author": "Горбатов Алексей Евгеньевич",
+      "added_at": 1793100703013,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785171703059",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785041203535": {
+      "isbn": "9785041203535",
+      "title": "Как создаются игры. Основы разработки для начинающих игроделов",
+      "author": "Григорий Радовильский, Наталья Андрианова",
+      "added_at": 1793099766569,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041203535",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785041659417": {
+      "isbn": "9785041659417",
+      "title": "Создаем интерактивные истории. Творческий процесс на примере визуальных новелл в играх",
+      "author": "Наталья Андрианова",
+      "added_at": 1793099739137,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041659417",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785041578220": {
+      "isbn": "9785041578220",
+      "title": "Убейте дракона! Как писать блестящие сценарии для видеоигр",
+      "author": "Роберт Дентон Брайант, Кит Джильо",
+      "added_at": 1793099773012,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041578220",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785041002916": {
+      "isbn": "9785041002916",
+      "title": "Level Up! Руководство по созданию классных видеоигр",
+      "author": "Скотт Роджерс",
+      "added_at": 1793099851911,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041002916",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785042146466": {
+      "isbn": "9785042146466",
+      "title": "Как пишут игры. Теория, кейсы и практика для игрового сценариста",
+      "author": "Ханна Никлин",
+      "added_at": 1793099632035,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785042146466",
+      "collection_id": 158,
+      "collection": "IT. Геймдизайн и разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446122660": {
+      "isbn": "9785446122660",
+      "title": "Unity в действии. Мультиплатформенная разработка на C#. 3-е межд. издание",
+      "author": "Джозеф Хокинг",
+      "added_at": 1793099680549,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446122660",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786010847019": {
+      "isbn": "9786010847019",
+      "title": "Blueprints. Визуальный скриптинг игр в Unreal Engine 5. 3-е изд.",
+      "author": "Маркос Ромеро, Бренден Сьюеэлл",
+      "added_at": 1793099665784,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010847019",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785907592506": {
+      "isbn": "9785907592506",
+      "title": "Ren’Py. Создаём игры и приложения",
+      "author": "А. С. Адонин",
+      "added_at": 1793277383398,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785907592506",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446107155": {
+      "isbn": "9785446107155",
+      "title": "Unity и C#. Геймдев от идеи до реализации. 2-е изд.",
+      "author": "Джереми Гибсон Бонд",
+      "added_at": 1793273680357,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446107155",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786010847200": {
+      "isbn": "9786010847200",
+      "title": "Разработка игр на Unity, 4-е изд.",
+      "author": "Николас Алехандро Борромео, Хуан Габриэль Гомила Салас",
+      "added_at": 1793277508129,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010847200",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785977519564": {
+      "isbn": "9785977519564",
+      "title": "Современная разработка игр на Unity",
+      "author": "Скотт Тыкоски",
+      "added_at": 1793277609242,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785977519564",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446129324": {
+      "isbn": "9785446129324",
+      "title": "Изучаем C# через разработку игр на Unity. 5-е издание",
+      "author": "Харрисон Ферроне",
+      "added_at": 1793275761371,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446129324",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786011239783": {
+      "isbn": "9786011239783",
+      "title": "Паттерны проектирования Unity. Популярные шаблоны и лучшие практики создания игр на Unity и C#",
+      "author": "Харрисон Ферроне",
+      "added_at": 1793277536501,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786011239783",
+      "collection_id": 159,
+      "collection": "IT. Игровые движки",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-026e071e-400d-5797-97e9-b46e40c1240a": {
+      "isbn": "local-026e071e-400d-5797-97e9-b46e40c1240a",
+      "title": "Глубокое обучение. Погружение в мир нейронных сетей",
+      "author": "Сергей Николенко, Артур Кадурин, Екатерина Архангельская",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785496025362",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-4e615646-97ea-55cb-b30a-8493d762f3ff": {
+      "isbn": "local-4e615646-97ea-55cb-b30a-8493d762f3ff",
+      "title": "Прикладное машинное обучение с помощью Scikit-Learn и TensorFlow",
+      "author": "Орельен Жерон",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785950029622",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-7cedbcbc-a2ba-5c5d-aefc-4453b998f807": {
+      "isbn": "local-7cedbcbc-a2ba-5c5d-aefc-4453b998f807",
+      "title": "Рекомендательные системы на практике",
+      "author": "Фальк Ким",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785970607749",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-7ffffc14-9b56-58aa-9835-f880fa3985c5": {
+      "isbn": "local-7ffffc14-9b56-58aa-9835-f880fa3985c5",
+      "title": "Нейронные сети. Краткий справочник",
+      "author": "Роберт Каллан",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-80e009eb-b953-5fa2-93d5-7b9e83c60b72": {
+      "isbn": "local-80e009eb-b953-5fa2-93d5-7b9e83c60b72",
+      "title": "TensorFlow для глубокого обучения",
+      "author": "Бхарат Рамсундар, Реза Босаг Заде",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785977540148",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-b5f4c2b8-bd58-5c2e-94c0-a5a6c86a31d6": {
+      "isbn": "local-b5f4c2b8-bd58-5c2e-94c0-a5a6c86a31d6",
+      "title": "Обработка естественного языка в действии",
+      "author": "Хобсон Лейн, Ханнес Хапке, Коул Ховард",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446113712",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-c28e837f-b439-5f2b-8915-2f18e863a56f": {
+      "isbn": "local-c28e837f-b439-5f2b-8915-2f18e863a56f",
+      "title": "Алгоритмы обучения с подкреплением на Python",
+      "author": "Андреа Лонца",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785970608555",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-d968f1a2-c9b8-5ce8-82b0-2d9003eb9f81": {
+      "isbn": "local-d968f1a2-c9b8-5ce8-82b0-2d9003eb9f81",
+      "title": "Создаем нейронную сеть",
+      "author": "Тарик Рашид",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785990944572",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-eabbb770-8903-537a-9790-8127a73b4875": {
+      "isbn": "local-eabbb770-8903-537a-9790-8127a73b4875",
+      "title": "Прикладной анализ текстовых данных на Python. Машинное обучение и создание приложений обработки естественного языка",
+      "author": "Бенджамин Бенгфорт, Ребекка Билбро, Тони Охеда",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446111534",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-ed03d48f-0270-5bfc-a567-86f731ee80df": {
+      "isbn": "local-ed03d48f-0270-5bfc-a567-86f731ee80df",
+      "title": "Программирование компьютерного зрения на Python",
+      "author": "Ян Эрик Солем",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785970602003",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785937004109": {
+      "isbn": "9785937004109",
+      "title": "Агенты искусственного интеллекта",
+      "author": "Юньчжун Цзяншу, Ван Чжаохуа, И Лици, Ли Цзиган",
+      "added_at": 1793098603190,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785937004109",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786010843578": {
+      "isbn": "9786010843578",
+      "title": "Математика для Data Science. Управляем данными с помощью линейной алгебры, теории вероятностей и статистики",
+      "author": "Томас Нилд",
+      "added_at": 1793099338698,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010843578",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786011231497": {
+      "isbn": "9786011231497",
+      "title": "RAG и генеративный ИИ. Создаем собственные RAG-пайплайны с помощью LlamaIndex, Deep Lake и Pinecon",
+      "author": "Дэнис Ротман",
+      "added_at": 1793098858897,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786011231497",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446143252": {
+      "isbn": "9785446143252",
+      "title": "Строим LLM с нуля",
+      "author": "Себастьян Рашка",
+      "added_at": 1793099507578,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446143252",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446144921": {
+      "isbn": "9785446144921",
+      "title": "Эффективный разговорный ИИ. Создаем чат-ботов, которые действительно работают",
+      "author": "Эндрю Фрид, Кари Джейкобс, Энико Рожа",
+      "added_at": 1793102981918,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446144921",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786011290913": {
+      "isbn": "9786011290913",
+      "title": "Изучаем LangChain",
+      "author": "Майо Ошин, Нуну Кампос",
+      "added_at": 1793272053084,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786011290913",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446145027": {
+      "isbn": "9785446145027",
+      "title": "Основы GraphRAG. Улучшенный RAG на базе графов знаний",
+      "author": "Томаж Братанич, Оскар Хане",
+      "added_at": 1793277570495,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446145027",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785042205835": {
+      "isbn": "9785042205835",
+      "title": "Генеративный ИИ с обучением больших языковых моделей (LLM) для джунов",
+      "author": "Шамим Бхуян, Тимур Исаченко",
+      "added_at": 1793277156348,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785042205835",
+      "collection_id": 142,
+      "collection": "IT. Искусственный интеллект",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-00b3c884-acd9-5d47-ba11-d3f1ec82b2b7": {
+      "isbn": "local-00b3c884-acd9-5d47-ba11-d3f1ec82b2b7",
+      "title": "FastAPI: веб-разработка на Python",
+      "author": "Билл Любанович",
+      "added_at": 1790626158759,
+      "reading_status": 1,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010838475",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-b5d742a6-a844-5554-97cd-1318856e7df0": {
+      "isbn": "local-b5d742a6-a844-5554-97cd-1318856e7df0",
+      "title": "Изучаем Arduino. Инструменты и методы технического волшебства",
+      "author": "Jeremy Blum",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785977535854",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-be67d8b0-1624-52f1-89f1-a12497997584": {
+      "isbn": "local-be67d8b0-1624-52f1-89f1-a12497997584",
+      "title": "Самоучитель C++ с задачами и примерами",
+      "author": "Алексей Васильев",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785943879661",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785845920812": {
+      "isbn": "9785845920812",
+      "title": "CSS. Карманный справочник",
+      "author": "Эрик А. Мейер",
+      "added_at": 1793098729970,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785845920812",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446118168": {
+      "isbn": "9785446118168",
+      "title": "System Design. Подготовка к сложному интервью",
+      "author": "Алекс Сюй",
+      "added_at": 1793102940370,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446118168",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446116393": {
+      "isbn": "9785446116393",
+      "title": "Простой Python. Современный стиль программирования. 2-е изд.",
+      "author": "Билл Любанович",
+      "added_at": 1793099491692,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446116393",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785845919373": {
+      "isbn": "9785845919373",
+      "title": "HTML5. Карманный справочник",
+      "author": "Дженнифер Роббинс",
+      "added_at": 1793098799972,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785845919373",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785171602543": {
+      "isbn": "9785171602543",
+      "title": "Python. Создай свою первую игру с нуля! Самоучитель в примерах",
+      "author": "Кенлон Сет, Вейхлер Джесс",
+      "added_at": 1793102971605,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785171602543",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786010845756": {
+      "isbn": "9786010845756",
+      "title": "Рецепты чистого кода",
+      "author": "Максимилиано Контьери",
+      "added_at": 1793098433069,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010845756",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785699545742": {
+      "isbn": "9785699545742",
+      "title": "Изучаем Java",
+      "author": "Кэти Сьерра, Берт Бэйтс",
+      "added_at": 1793099606920,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785699545742",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446117918": {
+      "isbn": "9785446117918",
+      "title": "Изучаем C++ через программирование игр",
+      "author": "Майкл Доусон",
+      "added_at": 1793102878119,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446117918",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785845919656": {
+      "isbn": "9785845919656",
+      "title": "Python. Карманный справочник",
+      "author": "Марк Лутц",
+      "added_at": 1793099422312,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785845919656",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786010835146": {
+      "isbn": "9786010835146",
+      "title": "Высоконагруженные приложения. Программирование, масштабирование, поддержка",
+      "author": "Мартин Клеппман",
+      "added_at": 1793099403718,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786010835146",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785425206312": {
+      "isbn": "9785425206312",
+      "title": "Arduino для начинающих волшебников",
+      "author": "Массимо Банци",
+      "added_at": 1793098779324,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785425206312",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785845920508": {
+      "isbn": "9785845920508",
+      "title": "Java 8. Карманный справочник",
+      "author": "Роберт Лигуори, Патрисия Лигуори",
+      "added_at": 1793098672479,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785845920508",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9786011231510": {
+      "isbn": "9786011231510",
+      "title": "Создаем игры и изучаем C++. 3-е изд.",
+      "author": "Джон Хортон",
+      "added_at": 1793099645310,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9786011231510",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446143887": {
+      "isbn": "9785446143887",
+      "title": "Go на практике. 2-е изд.",
+      "author": "Натан Козыра, Мэтт Батчер, Мэтт Фарина",
+      "added_at": 1793267614640,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446143887",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446122875": {
+      "isbn": "9785446122875",
+      "title": "Математические алгоритмы для программистов. 3D-графика, машинное обучение и моделирование на Python",
+      "author": "Пол Орланд",
+      "added_at": 1793277473992,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446122875",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446118199": {
+      "isbn": "9785446118199",
+      "title": "Head First. Паттерны проектирования. 2-е издание",
+      "author": "Фримен Э. , Робсон Э., Сьерра К. , Бейтс Б.",
+      "added_at": 1793277663811,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446118199",
+      "collection_id": 61,
+      "collection": "IT. Программирование",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-73d7fa21-b18f-555b-8e55-e7e29284d4b1": {
+      "isbn": "local-73d7fa21-b18f-555b-8e55-e7e29284d4b1",
+      "title": "Разработка игр на Unity за 24 урока. 4-е издание",
+      "author": "Гейг Майк",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041659684",
+      "collection_id": 55,
+      "collection": "IT. Разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-a303678e-b68c-5cc9-97b2-2dd74c15aeae": {
+      "isbn": "local-a303678e-b68c-5cc9-97b2-2dd74c15aeae",
+      "title": "Программирование в Unreal Engine 5 для начинающего игродела. Основы визуального языка Blueprint",
+      "author": "Ольга Максименкова, Никита Веселко",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785041641962",
+      "collection_id": 55,
+      "collection": "IT. Разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-fb61e113-dbbc-563f-b178-62f4c9798339": {
+      "isbn": "local-fb61e113-dbbc-563f-b178-62f4c9798339",
+      "title": "Unity 5.x. Программирование искусственного интеллекта в играх",
+      "author": "Хорхе Паласиос",
+      "added_at": 1790626158759,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785970604366",
+      "collection_id": 55,
+      "collection": "IT. Разработка игр",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "local-10281e80-fa35-587f-b7b4-288fc1e79c53": {
+      "isbn": "local-10281e80-fa35-587f-b7b4-288fc1e79c53",
+      "title": "Грокаем алгоритмы. 2-е изд.",
+      "author": "Адитья Бхаргава",
+      "added_at": 1790626158759,
+      "reading_status": 3,
+      "location": 1,
+      "read_on": "2025-11-12",
+      "isbn_value": "9785446141722",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446123063": {
+      "isbn": "9785446123063",
+      "title": "Грокаем стриминг",
+      "author": "Джош Фишер, Нин Ван",
+      "added_at": 1793098370449,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446123063",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446123728": {
+      "isbn": "9785446123728",
+      "title": "Грокаем Continuous Delivery",
+      "author": "Кристи Уилсон",
+      "added_at": 1793098354809,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446123728",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446142675": {
+      "isbn": "9785446142675",
+      "title": "Грокаем структуры данных",
+      "author": "Марчелло Ла Рокка",
+      "added_at": 1793098244320,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446142675",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446142200": {
+      "isbn": "9785446142200",
+      "title": "Грокаем безопасность веб-приложений",
+      "author": "Малькольм Макдональд",
+      "added_at": 1793098315746,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446142200",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446139446": {
+      "isbn": "9785446139446",
+      "title": "Грокаем глубокое обучение с подкреплением",
+      "author": "Мигель Моралес",
+      "added_at": 1793098483820,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446139446",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446123735": {
+      "isbn": "9785446123735",
+      "title": "Грокаем функциональное программирование",
+      "author": "Михал Плахта",
+      "added_at": 1793098573317,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446123735",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446119233": {
+      "isbn": "9785446119233",
+      "title": "Грокаем машинное обучение",
+      "author": "Луис Серрано",
+      "added_at": 1793099592312,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446119233",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446113347": {
+      "isbn": "9785446113347",
+      "title": "Грокаем глубокое обучение",
+      "author": "Эндрю Траск",
+      "added_at": 1793098468389,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446113347",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446144051": {
+      "isbn": "9785446144051",
+      "title": "Грокаем проектирование реляционных баз данных",
+      "author": "Цян Хао, Михаил Цикердекис",
+      "added_at": 1793098231888,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446144051",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446129249": {
+      "isbn": "9785446129249",
+      "title": "Грокаем алгоритмы искусственного интеллекта",
+      "author": "Ришал Харбанс",
+      "added_at": 1793098456642,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446129249",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    },
+    "9785446118878": {
+      "isbn": "9785446118878",
+      "title": "Грокаем функциональное мышление",
+      "author": "Эрик Норманд",
+      "added_at": 1793098499943,
+      "reading_status": 0,
+      "location": 1,
+      "read_on": "",
+      "isbn_value": "9785446118878",
+      "collection_id": 16,
+      "collection": "IT. Серия. Грокаем",
+      "type": null,
+      "series": null,
+      "series_kind": null,
+      "position": null
+    }
+  }
+}

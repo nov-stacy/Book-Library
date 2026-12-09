@@ -7,11 +7,11 @@ import java.util.*;
 public final class Csv {
     private Csv() {}
     public static void write(Writer out, List<Book> books) throws IOException {
-        out.write("\uFEFFISBN,Название,Автор,Дата добавления (UTC),Статус,Местонахождение,ID книги,Дата прочтения\r\n");
+        out.write("\uFEFFISBN,Название,Автор,Дата добавления (UTC),Статус,Местонахождение,ID книги,Дата прочтения,Тип,ISSN\r\n");
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         for (Book book : books) {
-            out.write(cell(book.isbn) + "," + cell(book.title) + "," + cell(book.author) + "," + cell(format.format(new Date(book.addedAt))) + "," + cell(book.status.label) + "," + cell(book.location.label) + "," + cell(book.id) + "," + cell(book.readOn) + "\r\n");
+            out.write(cell(book.isbn) + "," + cell(book.title) + "," + cell(book.author) + "," + cell(format.format(new Date(book.addedAt))) + "," + cell(book.status.label) + "," + cell(book.location.label) + "," + cell(book.id) + "," + cell(book.readOn) + "," + cell(book.kind.label) + "," + cell(book.issn) + "\r\n");
         }
         out.flush();
     }
@@ -35,7 +35,7 @@ public final class Csv {
         if(inQuote)throw new IOException("Не закрыты кавычки в CSV");
         if(cell.length()>0||!row.isEmpty()||closed){row.add(cell.toString());rows.add(row);}
         if(rows.isEmpty())throw new IOException("CSV пуст");
-        List<String> header=rows.get(0);int isbn=column(header,"isbn","isbn-13","isbn13"),title=column(header,"название","title"),author=column(header,"автор","author"),date=column(header,"дата добавления (utc)","added_at","addedat"),status=column(header,"статус","status"),location=column(header,"местонахождение","location"),identity=column(header,"id книги","book_id"),readDate=column(header,"дата прочтения","read_on","readon");
+        List<String> header=rows.get(0);int isbn=column(header,"isbn","isbn-13","isbn13"),title=column(header,"название","title"),author=column(header,"автор","author"),date=column(header,"дата добавления (utc)","added_at","addedat"),status=column(header,"статус","status"),location=column(header,"местонахождение","location"),identity=column(header,"id книги","book_id"),readDate=column(header,"дата прочтения","read_on","readon"),kind=column(header,"тип","publication_kind"),issn=column(header,"issn");
         if(title<0)throw new IOException("Нужен столбец Название (или title)");
         List<Book> books=new ArrayList<>();long now=System.currentTimeMillis();
         SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.ROOT);format.setTimeZone(TimeZone.getTimeZone("UTC"));format.setLenient(false);
@@ -48,6 +48,9 @@ public final class Csv {
             String key=identity<0?"":values.get(identity).trim();
             // The stable key may contain the original ISBN, even after it was edited or cleared.
             if(!key.isEmpty()&&!Book.validId(key))throw new IOException(error+"некорректный ID книги");
+            String rawIssn=issn<0?"":values.get(issn).trim();
+            String serial=rawIssn.isEmpty()?"":Issn.normalize(rawIssn);
+            if(serial==null)throw new IOException(error+"некорректный ISSN");
             String actualIsbn=code;
             if(!key.isEmpty())code=key;else if(code.isEmpty())code=Book.newLocalId();
             String name=unescape(values.get(title)),by=author<0?"":unescape(values.get(author));
@@ -59,7 +62,7 @@ public final class Csv {
             }
             ReadingStatus reading=ReadingStatus.NONE;
             if(status>=0&&!values.get(status).trim().isEmpty()){
-                String raw=values.get(status).trim();boolean found=false;
+                String raw=values.get(status).trim();boolean found=raw.equalsIgnoreCase("Без статуса");
                 for(ReadingStatus candidate:ReadingStatus.values())if(candidate.label.equalsIgnoreCase(raw)||candidate.name().equalsIgnoreCase(raw)){reading=candidate;found=true;break;}
                 if(!found)throw new IOException(error+"неизвестный статус чтения");
             }
@@ -70,7 +73,12 @@ public final class Csv {
             }
             String readOn=readDate<0?"":values.get(readDate).trim();
             if(!ReadingDate.valid(readOn))throw new IOException(error+"дата прочтения должна быть в формате ГГГГ-ММ-ДД");
-            books.add(new Book(code,actualIsbn,name,by,timestamp,reading,place,readOn));
+            BookKind publication=BookKind.BOOK;
+            if(kind>=0&&!values.get(kind).trim().isEmpty()){
+                try{publication=BookKind.fromLabel(values.get(kind).trim());}
+                catch(IllegalArgumentException invalid){throw new IOException(error+"неизвестный тип книги");}
+            }
+            books.add(new Book(code,actualIsbn,name,by,timestamp,reading,place,readOn,publication,serial));
         }
         return books;
     }

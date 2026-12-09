@@ -1,8 +1,11 @@
 package ru.homebooks.library;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -12,7 +15,13 @@ import android.widget.TextView;
 
 /** A non-modal receipt: the next book can be scanned immediately. */
 final class BookNotice extends LinearLayout {
+    interface OpenBook { void open(String id); }
     BookNotice(Context context, String isbn, String title, boolean alreadySaved, boolean scanning) {
+        this(context, isbn, title, alreadySaved, scanning,
+            id -> context.startActivity(new Intent(context, AddBookActivity.class).putExtra("isbn", id)));
+    }
+
+    BookNotice(Context context, String isbn, String title, boolean alreadySaved, boolean scanning, OpenBook openBook) {
         super(context);
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
@@ -51,10 +60,20 @@ final class BookNotice extends LinearLayout {
         if (Book.validId(isbn)) {
             LibraryApp app = (LibraryApp) context.getApplicationContext();
             app.io.execute(() -> {
-                Book book=app.store.find(isbn);
-                if(book==null)book=app.store.findByIsbn(isbn);
+                Book book=scanning?app.store.findByIsbn(isbn):app.store.find(isbn);
+                if(book==null)book=scanning?app.store.find(isbn):app.store.findByIsbn(isbn);
                 String coverId=book==null?isbn:book.id;
-                post(() -> app.uiCache.bindCover(cover,coverId,app.store.cover(coverId),Ui.dp(context,120)));
+                boolean found=book!=null;
+                post(() -> {
+                    app.uiCache.bindCover(cover,coverId,app.store.cover(coverId),Ui.dp(context,120));
+                    if(found){
+                        setBackground(new RippleDrawable(ColorStateList.valueOf(0x14735081),Ui.round(Color.WHITE,context),null));
+                        setFocusable(true);
+                        setContentDescription(label.getText()+". "+title+". Открыть карточку книги");
+                        words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                        setOnClickListener(v -> openBook.open(coverId));
+                    }
+                });
             });
         }
     }

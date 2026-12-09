@@ -93,7 +93,7 @@ public class StyleAuditTest {
         return null;
     }
     private void choose(String value){
-        ListView list=choiceList(dialog());assertNotNull("Choice list",list);
+        ListView list=choiceList(dialog());if(list==null){BookFilterTestUi.choose(value);return;}
         for(int i=0;i<list.getAdapter().getCount();i++)if(value.equals(list.getAdapter().getItem(i))){assertTrue(list.performItemClick(null,i,list.getAdapter().getItemId(i)));return;}
         fail("Choice not found: "+value);
     }
@@ -139,9 +139,9 @@ public class StyleAuditTest {
                 small.getResources().updateConfiguration(config,small.getResources().getDisplayMetrics());
             });
             Activity scaled=open(MainActivity.class,null);capture(scaled.findViewById(android.R.id.content),"15-library-narrow-large-text",true);
-            click(scaled,"Все книги");capture(dialog(),"18-filter");instrumentation.runOnMainSync(()->choose("Хочу прочитать"));settle();
-            Activity filtered=open(MainActivity.class,null);click(filtered,"Все книги");
-            instrumentation.runOnMainSync(()->choose("Хочу прочитать"));settle();
+            click(scaled,"Фильтры");capture(dialog(),"18-filter");instrumentation.runOnMainSync(()->text(dialog(),"Отмена").performClick());settle();
+            Activity filtered=open(MainActivity.class,null);click(filtered,"Фильтры");
+            instrumentation.runOnMainSync(()->{choose("Читаю");choose("Прочитано");choose("Непрочитано");});BookFilterTestUi.apply(instrumentation,app);settle();
             instrumentation.runOnMainSync(()->assertNotNull("Status choice must filter the actual books",text(filtered.getWindow().getDecorView(),"2 из 8 книг")));
             capture(filtered.findViewById(android.R.id.content),"19-long-filter",true);
             Activity scan=open(ScanActivity.class,null);capture(scan.getWindow().getDecorView(),"20-camera-layout");
@@ -165,7 +165,7 @@ public class StyleAuditTest {
             Activity seriesEditor=open(new Intent(app,SeriesEditorActivity.class).putExtra("seriesId",series[0]));capture(seriesEditor.getWindow().getDecorView(),"27-series-editor");
             Activity journalCard=open(new Intent(app,SeriesDetailActivity.class).putExtra("seriesId",journal[0]));capture(journalCard.getWindow().getDecorView(),"28-journal-card");
             Activity journalEditor=open(new Intent(app,SeriesEditorActivity.class).putExtra("seriesId",journal[0]));capture(journalEditor.getWindow().getDecorView(),"29-journal-editor");
-            Activity selection=open(MainActivity.class,null);click(selection,"Все типы");capture(dialog(),"31-multi-type-filter");
+            Activity selection=open(MainActivity.class,null);click(selection,"Фильтры");instrumentation.runOnMainSync(()->BookFilterTestUi.section("Тематики"));settle();capture(dialog(),"31-multi-type-filter");
             instrumentation.runOnMainSync(()->enlarge(dialog()));settle();capture(dialog(),"32-multi-type-filter-narrow-large-text",true);
             instrumentation.runOnMainSync(()->text(dialog(),"Отмена").performClick());settle();click(selection,"Выбрать");
             instrumentation.runOnMainSync(()->{ListView list=choiceList(selection.getWindow().getDecorView());assertNotNull(list);list.performItemClick(null,0,list.getAdapter().getItemId(0));});settle();click(selection,"Действия · 1");capture(dialog(),"33-bulk-actions");

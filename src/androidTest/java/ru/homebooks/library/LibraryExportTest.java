@@ -8,6 +8,14 @@ import java.util.concurrent.*;
 import static org.junit.Assert.*;
 
 public class LibraryExportTest {
+    @Test public void capturedArchiveKeepsMapsFromDatabaseAfterReplacement()throws Exception{
+        LibraryApp app=app();ReadingMapCatalog original=app.io.submit(()->app.store.readingMaps()).get();
+        try(LibraryExport snapshot=LibraryExport.capture(app,true)){
+            app.io.submit(()->app.store.replaceReadingMaps(ReadingMapCatalog.empty())).get();
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();snapshot.write(bytes,true);
+            try(LibraryBackup.Archive archive=LibraryBackup.read(new ByteArrayInputStream(bytes.toByteArray()),app.getCacheDir())){ReadingMapStoreTest.assertCatalog(original,archive.readingMaps);}
+        }finally{app.io.submit(()->app.store.replaceReadingMaps(original)).get();}
+    }
     private LibraryApp app() {
         LibraryApp app = (LibraryApp) InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         assertEquals("ru.homebooks.library.testbed", app.getPackageName()); return app;

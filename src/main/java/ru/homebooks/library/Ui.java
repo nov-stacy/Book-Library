@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat;
 final class Ui {
     static final int INK = Color.rgb(48, 40, 54), GREEN = Color.rgb(115, 80, 129), PAPER = Color.rgb(248, 246, 243);
     static final int MUTED = Color.rgb(124, 115, 128), TINT = Color.rgb(238, 231, 244), LINE = Color.rgb(231, 225, 233);
+    static final int MAP_DRAWING = 0xFFF7ECEF, MAP_IT = 0xFFEEEAF6;
     static int dp(Context c, int n) { return Math.round(n * c.getResources().getDisplayMetrics().density); }
     static LinearLayout column(Context c) { LinearLayout v = new LinearLayout(c); v.setOrientation(LinearLayout.VERTICAL); return v; }
     static void pad(View v, int n) { int d = dp(v.getContext(), n); v.setPadding(d,d,d,d); }
@@ -145,7 +146,7 @@ final class Ui {
         words.addView(row.valueView);
         ImageView arrow=new ImageView(c);arrow.setImageDrawable(new Symbol("forward",MUTED));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(c,16),dp(c,16));ap.setMarginStart(dp(c,12));row.addView(arrow,ap);return row;
     }
-    static String propertyIcon(String label){if(label.equals("Статус"))return "bookmark";if(label.equals("Коллекция"))return "folder";if(label.equals("Тип книги"))return "tag";if(label.equals("Местонахождение"))return "map-pin";if(label.equals("ISBN"))return "barcode";if(label.equals("Дата прочтения"))return "history";return "library";}
+    static String propertyIcon(String label){if(label.equals("Статус"))return "bookmark";if(label.equals("Коллекция"))return "folder";if(label.equals("Тип"))return "book-open";if(label.equals("Тематика книги"))return "tag";if(label.equals("Местонахождение"))return "map-pin";if(label.equals("ISBN")||label.equals("ISSN"))return "barcode";if(label.equals("Дата прочтения"))return "history";return "library";}
     static BaseAdapter choices(Context c,String[] labels,int selected){return new BaseAdapter(){
         public int getCount(){return labels.length;}public Object getItem(int p){return labels[p];}public long getItemId(int p){return p;}
         public View getView(int p,View reuse,ViewGroup parent){return choice(c,labels[p],p==selected);}

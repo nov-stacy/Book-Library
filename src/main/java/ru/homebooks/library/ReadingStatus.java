@@ -1,7 +1,7 @@
 package ru.homebooks.library;
 
 public enum ReadingStatus {
-    NONE(0, "Без статуса", 3, 0xFFEAE6ED, 0xFF655B6E),
+    NONE(0, "Непрочитано", 3, 0xFFEAE6ED, 0xFF655B6E),
     WANT(1, "Хочу прочитать", 1, 0xFFFFEBC7, 0xFF805013),
     READING(2, "Читаю", 0, 0xFFDDEBFF, 0xFF28548F),
     READ(3, "Прочитано", 2, 0xFFDFEFE4, 0xFF2D6745);

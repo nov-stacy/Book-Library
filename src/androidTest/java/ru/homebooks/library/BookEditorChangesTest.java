@@ -23,7 +23,7 @@ public class BookEditorChangesTest {
     @Test public void separateAddMethodLeavesMetadataEmptyAndSaveStaysBelowTheForm()throws Exception{
         LibraryApp app=app();
         try(ActivityScenario<AddBookActivity> scenario=ActivityScenario.launch(new Intent(app,AddBookActivity.class))){
-            scenario.onActivity(a->{assertNotNull(text(a.getWindow().getDecorView(),"Сканировать ISBN без поиска"));call(a,"newManualBook",new Class<?>[]{String.class},"9780306406157");assertEquals("9780306406157",get(a,"knownIsbn"));assertEquals("",get(a,"draftTitle"));assertEquals("",get(a,"draftAuthor"));assertFalse((Boolean)get(a,"busy"));assertFalse((Boolean)get(a,"lookupEntry"));assertNull(text(a.getWindow().getDecorView(),"Сканировать ISBN"));});
+            scenario.onActivity(a->{assertNotNull(text(a.getWindow().getDecorView(),"Сканировать ISBN или ISSN без поиска"));call(a,"newManualBook",new Class<?>[]{String.class},"9780306406157");assertEquals("9780306406157",get(a,"knownIsbn"));assertEquals("",get(a,"draftTitle"));assertEquals("",get(a,"draftAuthor"));assertFalse((Boolean)get(a,"busy"));assertFalse((Boolean)get(a,"lookupEntry"));assertNull(text(a.getWindow().getDecorView(),"Сканировать ISBN"));});
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(a->{View save=text(a.getWindow().getDecorView(),"Сохранить книгу");assertNotNull(save);ScrollView form=(ScrollView)get(a,"contentScroll");assertFalse(isDescendant(save,form));int[] savePosition=new int[2],formPosition=new int[2];save.getLocationOnScreen(savePosition);form.getLocationOnScreen(formPosition);assertTrue(savePosition[1]>=formPosition[1]+form.getHeight());});
         }

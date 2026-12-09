@@ -4,6 +4,15 @@ import java.io.*;
 import java.util.*;
 import static org.junit.Assert.*;
 public class CsvImportTest {
+    @Test public void acceptsBothUnreadLabelsAndKeepsTheStoredStatus()throws Exception{
+        for(String label:Arrays.asList("Без статуса","Непрочитано","NONE")){
+            Book book=Csv.read(new StringReader("Название,Статус\nКнига,"+label)).get(0);
+            assertEquals(ReadingStatus.NONE,book.status);
+            StringWriter csv=new StringWriter();Csv.write(csv,Collections.singletonList(book));
+            assertTrue(csv.toString().contains("Непрочитано"));
+            assertEquals(ReadingStatus.NONE,Csv.read(new StringReader(csv.toString())).get(0).status);
+        }
+    }
     @Test public void exportedDataRoundTripsIncludingQuotedMultilineAndFormulaText()throws Exception{
         Book book=new Book("9780306406157","=Название, \"часть\"\nПродолжение","Ёж",123000,ReadingStatus.WANT,BookLocation.PARENTS);
         StringWriter out=new StringWriter();Csv.write(out,Collections.singletonList(book));

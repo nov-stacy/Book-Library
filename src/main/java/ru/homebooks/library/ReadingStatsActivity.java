@@ -45,7 +45,7 @@ public final class ReadingStatsActivity extends ComponentActivity {
         int scrollY=preserveScroll?scroll.getScrollY():0;content.removeAllViews();ReadingStats.Year stats=ReadingStats.calculate(selectedYear,books,typeLabels);
         content.addView(yearSelector(stats));Ui.gap(content,20);content.addView(challengeCard(stats));Ui.gap(content,20);
         content.addView(monthCard(stats));Ui.gap(content,20);content.addView(bestCard(stats));Ui.gap(content,24);
-        content.addView(Ui.eyebrow(this,"ПО ТИПАМ"));Ui.gap(content,10);content.addView(typesCard(stats));Ui.gap(content,24);
+        content.addView(Ui.eyebrow(this,"ПО ТЕМАТИКАМ"));Ui.gap(content,10);content.addView(typesCard(stats));Ui.gap(content,24);
         Button history=Ui.quietAction(this,"Прочитанные книги","book-open",()->startActivity(new Intent(this,ReadActivity.class).putExtra(ReadActivity.EXTRA_YEAR,selectedYear)));content.addView(history,new LinearLayout.LayoutParams(-1,-2));if(scrollY<=0){if(scroll.getScrollY()!=0)scroll.scrollTo(0,0);}else scroll.post(()->{if(!isDestroyed())scroll.scrollTo(0,scrollY);});
     }
     private View yearSelector(ReadingStats.Year stats){
@@ -93,7 +93,7 @@ public final class ReadingStatsActivity extends ComponentActivity {
         return card;
     }
     private void addType(LinearLayout card,ReadingStats.TypeCount type,int total){
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row);ImageView icon=new ImageView(this);icon.setImageDrawable(new Ui.Symbol(type.icon,type.color));row.addView(icon,new LinearLayout.LayoutParams(Ui.dp(this,22),Ui.dp(this,22)));TextView name=Ui.text(this,type.name,15);name.setPadding(Ui.dp(this,10),0,Ui.dp(this,10),0);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView count=Ui.text(this,Integer.toString(type.count),15);count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(count);Ui.gap(card,7);ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(Math.max(1,total));bar.setProgress(type.count);bar.setProgressTintList(ColorStateList.valueOf(type.color));bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.LINE));card.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,6)));
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row);ImageView icon=new ImageView(this);icon.setImageDrawable(new Ui.Symbol(type.icon,Ui.GREEN));row.addView(icon,new LinearLayout.LayoutParams(Ui.dp(this,22),Ui.dp(this,22)));TextView name=Ui.text(this,type.name,15);name.setPadding(Ui.dp(this,10),0,Ui.dp(this,10),0);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView count=Ui.text(this,Integer.toString(type.count),15);count.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(count);Ui.gap(card,7);ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(Math.max(1,total));bar.setProgress(type.count);bar.setProgressTintList(ColorStateList.valueOf(Ui.GREEN));bar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.LINE));card.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,6)));
     }
     private LinearLayout card(){LinearLayout card=Ui.column(this);card.setPadding(Ui.dp(this,16),Ui.dp(this,16),Ui.dp(this,16),Ui.dp(this,16));card.setBackground(Ui.surface(this,Color.WHITE,Ui.LINE,14));return card;}
 

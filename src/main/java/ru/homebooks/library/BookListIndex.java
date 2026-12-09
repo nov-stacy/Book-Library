@@ -6,15 +6,32 @@ import java.util.*;
 final class BookListIndex {
     static final class Query {
         final String text;
-        final ReadingStatus status;
+        final Set<ReadingStatus> statuses;
+        final BookKind kind;
         final Set<Long> typeIds;
         final boolean withoutCover, withoutCollection, withoutType;
         final Set<String> covered, collected;
 
         Query(String text, ReadingStatus status, Set<Long> typeIds, boolean withoutCover,
               boolean withoutCollection, boolean withoutType, Set<String> covered, Set<String> collected) {
+            this(text,status,typeIds,withoutCover,withoutCollection,withoutType,covered,collected,null);
+        }
+        Query(String text, ReadingStatus status, Set<Long> typeIds, boolean withoutCover,
+              boolean withoutCollection, boolean withoutType, Set<String> covered, Set<String> collected, BookKind kind) {
+            this(text, typeIds, withoutCover, withoutCollection, withoutType, covered, collected, kind,
+                status == null ? EnumSet.allOf(ReadingStatus.class) : EnumSet.of(status));
+        }
+        static Query withStatuses(String text, Set<ReadingStatus> statuses, Set<Long> typeIds,
+                                  boolean withoutCover, boolean withoutCollection, boolean withoutType,
+                                  Set<String> covered, Set<String> collected, BookKind kind) {
+            return new Query(text, typeIds, withoutCover, withoutCollection, withoutType, covered, collected, kind, statuses);
+        }
+        private Query(String text, Set<Long> typeIds, boolean withoutCover, boolean withoutCollection,
+                      boolean withoutType, Set<String> covered, Set<String> collected, BookKind kind,
+                      Set<ReadingStatus> statuses) {
+            this.kind=kind;
             this.text = text.trim().toLowerCase(Locale.ROOT);
-            this.status = status;
+            this.statuses = Collections.unmodifiableSet(new HashSet<>(statuses));
             this.typeIds = typeIds == null ? Collections.emptySet() : new HashSet<>(typeIds);
             this.withoutCover = withoutCover;
             this.withoutCollection = withoutCollection;
@@ -22,6 +39,7 @@ final class BookListIndex {
             this.covered = withoutCover ? new HashSet<>(covered) : Collections.emptySet();
             this.collected = withoutCollection ? new HashSet<>(collected) : Collections.emptySet();
         }
+        boolean hasStatusFilter() { return statuses.size() != ReadingStatus.values().length; }
     }
 
     private final List<Book> books;
@@ -37,7 +55,7 @@ final class BookListIndex {
             BookSeries group = series.get(book.id);
             String seriesText = group == null ? "" : group.name + " "
                 + BookSeries.memberLabel(group, memberships.get(book.id));
-            text.put(book.id, (book.title + " " + book.author + " " + book.isbn + " " + seriesText)
+            text.put(book.id, (book.title + " " + book.author + " " + book.isbn + " " + book.issn + " " + book.issn.replace("-", "") + " " + seriesText)
                 .toLowerCase(Locale.ROOT));
         }
     }
@@ -54,12 +72,13 @@ final class BookListIndex {
         for (Book book : ordered) {
             if (Thread.currentThread().isInterrupted()) return null;
             BookType type = types.get(book.id);
-            if ((!query.withoutCover || !query.covered.contains(book.id))
+            if ((query.kind == null || book.kind == query.kind)
+                && (!query.withoutCover || !query.covered.contains(book.id))
                 && (!query.withoutCollection || !query.collected.contains(book.id))
                 && (query.typeIds.isEmpty() && !query.withoutType
                     || type == null && query.withoutType
                     || type != null && query.typeIds.contains(type.id))
-                && (query.status == null || book.status == query.status)
+                && query.statuses.contains(book.status)
                 && text.get(book.id).contains(query.text)) result.add(book);
         }
         return result;

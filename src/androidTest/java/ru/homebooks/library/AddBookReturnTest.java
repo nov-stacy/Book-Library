@@ -168,7 +168,7 @@ public class AddBookReturnTest {
         assertFalse((Boolean) get(activity, "busy"));
         assertFalse((Boolean) get(activity, "continuous"));
         assertNotNull(text(activity.getWindow().getDecorView(), "Начать сканирование"));
-        assertNotNull(text(activity.getWindow().getDecorView(), "Сканировать ISBN без поиска"));
+        assertNotNull(text(activity.getWindow().getDecorView(), "Сканировать ISBN или ISSN без поиска"));
         assertNotNull(text(activity.getWindow().getDecorView(), "Добавить без ISBN"));
     }
 

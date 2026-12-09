@@ -33,7 +33,7 @@ final class ReadingStats {
             total++;
             if(book.readOn.length()>=7){try{int month=Integer.parseInt(book.readOn.substring(5,7));if(month>=1&&month<=12)months[month-1]++;}catch(NumberFormatException ignored){}}
             BookType type=labels.get(book.id);String key=type==null?"":Long.toString(type.id);
-            TypeCount current=grouped.get(key);String name=type==null?"Без типа":type.name,icon=type==null?"tag":type.icon;int color=type==null?0xFF7C7380:type.color;
+            TypeCount current=grouped.get(key);String name=type==null?"Без тематики":type.name,icon=type==null?"tag":type.icon;int color=type==null?0xFF7C7380:type.color;
             grouped.put(key,new TypeCount(name,icon,color,current==null?1:current.count+1));
         }
         List<TypeCount> types=new ArrayList<>(grouped.values());
